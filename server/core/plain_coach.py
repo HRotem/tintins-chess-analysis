@@ -11,6 +11,7 @@ from typing import Optional
 import chess
 
 from server.core.history import _allowed_mate_in_1, _is_fork, _is_hanging, _val
+from server.core.lines import material_balance
 
 _TIPS = {
     "allowed_mate": "Before every move, look at every check your opponent could give — one of them might be mate.",
@@ -243,3 +244,126 @@ def explain(
 
     tip = _opening_tip(board, move, move_number) or _TIPS.get(key, _TIPS["default"])
     return {"what": what, "better": better, "tip": tip, "theme": key}
+
+
+# --------------------------------------------------------------------------------------
+# Move-by-move narration of a line (the better line, or the line punishing the played move)
+# --------------------------------------------------------------------------------------
+_GAIN_WORDS = {1: "a pawn", 2: "two pawns", 3: "a piece", 5: "a rook", 9: "the queen"}
+
+
+def _material_words(n: int) -> str:
+    return _GAIN_WORDS.get(n, f"{n} points of material")
+
+
+def _threat_after(b: chess.Board, move: chess.Move) -> Optional[str]:
+    """What the piece that just moved now attacks (a bigger or unprotected enemy piece)."""
+    piece = b.piece_at(move.to_square)
+    if piece is None:
+        return None
+    best = None
+    for sq in b.attacks(move.to_square):
+        t = b.piece_at(sq)
+        if not t or t.color == piece.color or t.piece_type == chess.KING:
+            continue
+        if _val(t) > _val(piece) or (_val(t) >= 3 and not b.attackers(t.color, sq)):
+            if best is None or _val(t) > _val(b.piece_at(best)):
+                best = sq
+    return None if best is None else _pname(b.piece_at(best))
+
+
+def narrate_line(fen: str, line_uci: list[str], me: str, *, max_plies: int = 8) -> dict:
+    """Explain each move of a line in plain words, plus a one-line result.
+
+    `me` is "white"/"black" (the reviewed player). Returns {"steps": [{uci, san, by, text}],
+    "material": net material change for me over the line, "summary": str}.
+    """
+    board = chess.Board(fen)
+    my_color = chess.WHITE if me == "white" else chess.BLACK
+    start_mat = material_balance(board, my_color)
+    steps = []
+    prev_to: Optional[int] = None
+    for u in line_uci[:max_plies]:
+        try:
+            move = chess.Move.from_uci(u)
+        except ValueError:
+            break
+        if move not in board.legal_moves:
+            break
+        mine = board.turn == my_color
+        who = "You" if mine else "Your opponent"
+        their = "the" if mine else "your"
+        san = board.san(move)
+        moved = board.piece_at(move.from_square)
+        victim = board.piece_at(move.to_square)
+        if board.is_en_passant(move):
+            victim = chess.Piece(chess.PAWN, not board.turn)
+        was_attacked = _is_hanging(board, move.from_square) if moved and moved.piece_type != chess.PAWN else False
+        is_castle = board.is_castling(move)
+        is_fork = _is_fork(board, move)
+        board.push(move)
+        if board.is_checkmate():
+            text = f"{who} play{'s' if not mine else ''} {san} — checkmate!"
+        else:
+            if is_castle:
+                text = f"{who} castle{'s' if not mine else ''} — the king is safer."
+            elif victim and prev_to == move.to_square:
+                text = f"{who} take{'s' if not mine else ''} back on {_sq(move.to_square)} ({san})."
+            elif victim:
+                text = f"{who} take{'s' if not mine else ''} {their} {_pname(victim)} ({san})."
+            elif move.promotion:
+                text = f"{who} promote{'s' if not mine else ''} to a {chess.piece_name(move.promotion)} ({san})."
+            elif was_attacked:
+                text = f"{who} move{'s' if not mine else ''} the {_pname(moved)} out of danger ({san})."
+            else:
+                text = f"{who} play{'s' if not mine else ''} {san}."
+            extras = []
+            if board.is_check():
+                extras.append("with check")
+            if is_fork:
+                extras.append("a fork — two pieces attacked at once")
+            else:
+                t = _threat_after(board, move)
+                if t:
+                    extras.append(f"now attacking {'the' if mine else 'your'} {t}")
+            if extras:
+                text = text[:-1] + ", " + " and ".join(extras) + "."
+        steps.append({"uci": u, "san": san, "by": "you" if mine else "opponent", "text": text})
+        prev_to = move.to_square
+        if board.is_game_over():
+            break
+
+    diff = material_balance(board, my_color) - start_mat
+    if board.is_checkmate():
+        summary = "It ends in checkmate — " + ("you win." if board.turn != my_color else "you get mated.")
+    elif diff > 0:
+        summary = f"Result: you come out {_material_words(diff)} ahead."
+    elif diff < 0:
+        summary = f"Result: you lose {_material_words(-diff)}."
+    else:
+        summary = "Result: material stays even."
+    return {"steps": steps, "material": diff, "summary": summary}
+
+
+def _outcome_phrase(story: dict) -> str:
+    if story["summary"].startswith("It ends in checkmate"):
+        return "checkmate for you" if "you win" in story["summary"] else "getting checkmated"
+    d = story["material"]
+    if d > 0:
+        return f"{_material_words(d)} ahead"
+    if d < 0:
+        return f"{_material_words(-d)} down"
+    return "even on material"
+
+
+def compare_lines(best_san: str, played_san: str, better: dict, played: dict,
+                  win_better: float | None, win_played: float | None) -> str:
+    """One sentence on why the better move beats the played one, from the two narrated lines."""
+    b, p = _outcome_phrase(better), _outcome_phrase(played)
+    chances = ""
+    if win_better is not None and win_played is not None:
+        chances = f" Winning chances: {round(win_better)}% vs {round(win_played)}%."
+    if b == p:
+        return (f"Material ends up the same either way, but {best_san} leaves you a better position than "
+                f"{played_san}.{chances}")
+    return f"With {best_san} you end up {b}; after {played_san} you end up {p}.{chances}"

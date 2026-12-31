@@ -33,6 +33,9 @@ class MoveReview(BaseModel):
     best_move_san: str
     best_line_uci: list[str] = Field(default_factory=list)
     best_line_san: list[str] = Field(default_factory=list)
+    # Engine's best continuation AFTER the played move (opponent first) — the punishment line.
+    # Filled for flagged moves only; empty for older cached sessions.
+    followup_uci: list[str] = Field(default_factory=list)
     accuracy: float
     comment: str = ""  # engine-grounded prose explanation (mistakes only); no LLM/extra engine cost
     # Clock context (seconds), parsed from PGN [%clk] when present — both None if the PGN has no

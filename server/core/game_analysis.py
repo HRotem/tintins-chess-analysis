@@ -311,6 +311,7 @@ def analyze_game(
             best_move_san=best_move_san,
             best_line_uci=eval_at.best_pv_uci[:12],
             best_line_san=best_line_san,
+            followup_uci=eval_next.best_pv_uci[:12] if comment else [],
             accuracy=round(acc, 1),
             comment=comment,
             clock_after=clocks[i],

@@ -20,7 +20,7 @@ import sys
 from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCHEMA = 1
+SCHEMA = 2
 
 
 def _parse_args() -> argparse.Namespace:
@@ -35,7 +35,7 @@ def _parse_args() -> argparse.Namespace:
 
 def analyse_one(summary, user: str, data_dir: str) -> dict:
     from server.core import game_analysis, history
-    from server.core.plain_coach import explain
+    from server.core.plain_coach import compare_lines, explain, narrate_line
 
     sess = game_analysis.analyze_game(summary.pgn, player=user)
     rec = history.build_game_record(sess, data_dir=data_dir)
@@ -70,8 +70,14 @@ def analyse_one(summary, user: str, data_dir: str) -> dict:
             win_after=m.win_after,
             classification=str(m.classification),
         )
+        better_story = narrate_line(m.fen_before, m.best_line_uci, sess.player)
+        played_story = narrate_line(m.fen_before, [m.move_uci] + list(m.followup_uci), sess.player)
         key_moments.append(
             {
+                "better_story": better_story,
+                "played_story": played_story,
+                "why_better": compare_lines(m.best_move_san, m.move_san, better_story, played_story,
+                                            m.win_before, m.win_after),
                 "index": i,
                 "ply": m.ply,
                 "label": f"{m.move_number}{'.' if m.color == 'white' else '...'}{m.move_san}",

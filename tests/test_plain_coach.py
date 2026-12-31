@@ -47,3 +47,41 @@ def test_win_chances_appended():
     fen = _fen("e4 e5 Nf3 Nc6")
     out = explain(fen, "f1d3", ["f1c4"], None, move_number=3, win_before=52.4, win_after=44.6)
     assert "52% → 45%" in out["what"]
+
+
+def test_narrate_line_wins_rook_and_compares():
+    from server.core.plain_coach import compare_lines, narrate_line
+
+    b = chess.Board()
+    for m in "d4 Nc6 e4 e5 c3 exd4 cxd4 d6 Qd2 Bd7 b4 Nf6 b5 Nxe4 Qe3 Qe7 bxc6 Bxc6 f3 Nf6 d5 Nxd5 Qe2 g6 f4".split():
+        b.push_san(m)
+    fen = b.fen()
+
+    def ucis(sans):
+        t, out = b.copy(), []
+        for s in sans.split():
+            mv = t.parse_san(s)
+            out.append(mv.uci())
+            t.push(mv)
+        return out
+
+    better = narrate_line(fen, ucis("Bg7 Qxe7+ Nxe7 Bd2 Bxa1"), "black")
+    texts = [s["text"] for s in better["steps"]]
+    assert texts[0] == "You play Bg7, now attacking the rook."
+    assert texts[1] == "Your opponent takes your queen (Qxe7+), with check."
+    assert texts[2] == "You take back on e7 (Nxe7)."
+    assert [s["by"] for s in better["steps"]] == ["you", "opponent", "you", "opponent", "you"]
+    assert better["material"] == 5 and "a rook ahead" in better["summary"]
+
+    played = narrate_line(fen, ucis("Bh6 a4 Nxf4 Qxe7+ Kxe7 Kf2"), "black")
+    why = compare_lines("Bg7", "Bh6", better, played, 87, 62)
+    assert why == "With Bg7 you end up a rook ahead; after Bh6 you end up a pawn ahead. Winning chances: 87% vs 62%."
+
+
+def test_narrate_line_checkmate():
+    from server.core.plain_coach import narrate_line
+
+    fen = _fen("e4 e5 Bc4 Nc6 Qh5 Nf6")
+    out = narrate_line(fen, ["h5f7"], "white")
+    assert out["steps"][0]["text"] == "You play Qxf7# — checkmate!"
+    assert out["summary"] == "It ends in checkmate — you win."
