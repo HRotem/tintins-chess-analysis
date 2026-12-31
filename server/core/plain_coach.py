@@ -6,11 +6,12 @@ and one rule of thumb to remember. Uses only python-chess and the static motif h
 """
 from __future__ import annotations
 
+from collections import Counter
 from typing import Optional
 
 import chess
 
-from server.core.history import _allowed_mate_in_1, _is_fork, _is_hanging, _val
+from server.core.history import _allowed_mate_in_1, _is_back_rank_mate, _is_hanging, _val
 from server.core.lines import material_balance
 
 _TIPS = {
@@ -36,20 +37,50 @@ def _sq(square: int) -> str:
     return chess.square_name(square)
 
 
+def _targets(b: chess.Board, square: int) -> list[int]:
+    """Squares the piece on `square` threatens to win: the king, a piece worth at least as much
+    as the attacker, or any unprotected knight, bishop, rook or queen."""
+    pf = b.piece_at(square)
+    if pf is None:
+        return []
+    out = []
+    for sq in b.attacks(square):
+        p = b.piece_at(sq)
+        if p is None or p.color == pf.color:
+            continue
+        loose = _val(p) >= 3 and not b.attackers(p.color, sq)
+        if p.piece_type == chess.KING or loose or (_val(p) >= _val(pf) and _val(p) >= 3):
+            out.append(sq)
+    return out
+
+
+def _is_fork(board: chess.Board, move: chess.Move) -> bool:
+    """Does `move` attack two targets at once, on a square where it can't simply be taken?
+
+    Wider than history's detector, which ignores loose pieces cheaper than the forking piece
+    (a queen check that also hits an unprotected rook is the classic beginner's fork).
+    """
+    b = board.copy(stack=False)
+    b.push(move)
+    hit = _targets(b, move.to_square)
+    if len(hit) < 2 or _is_hanging(b, move.to_square):
+        return False
+    val = _val(b.piece_at(move.to_square))
+    return any(
+        b.piece_at(sq).piece_type == chess.KING or _val(b.piece_at(sq)) > val or not b.attackers(b.turn, sq)
+        for sq in hit
+    )
+
+
 def _fork_targets(board: chess.Board, move: chess.Move) -> list[str]:
     b = board.copy(stack=False)
     b.push(move)
-    pf = b.piece_at(move.to_square)
-    names = []
-    for sq in b.attacks(move.to_square):
-        p = b.piece_at(sq)
-        if p and pf and p.color != pf.color and (p.piece_type == chess.KING or _val(p) >= _val(pf)):
-            names.append(_pname(p))
-    return names
+    return [_pname(b.piece_at(sq)) for sq in _targets(b, move.to_square)]
 
 
 def _and(items: list[str]) -> str:
-    items = list(dict.fromkeys(items))  # dedupe, keep order
+    counts = Counter(items)  # two bishops read as "two bishops", not "bishop"
+    items = [n if c == 1 else f"{'two' if c == 2 else 'three' if c == 3 else c} {n}s" for n, c in counts.items()]
     if len(items) <= 1:
         return "".join(items)
     return ", ".join(items[:-1]) + " and " + items[-1]
@@ -131,61 +162,70 @@ def explain(
     what = ""
 
     # --- what went wrong ---------------------------------------------------------------
+    # Themes feed the player's weakness stats, so a cause only counts when the engine's actual
+    # best reply exploits it. Without a known reply, fall back to the static checks.
+    reply: Optional[chess.Move] = None
+    if reply_uci:
+        try:
+            reply = chess.Move.from_uci(reply_uci)
+        except ValueError:
+            reply = None
+        if reply is not None and reply not in after.legal_moves:
+            reply = None
+
+    def taken(squares: set[int]) -> list[int]:
+        hit = squares if reply is None else squares & {reply.to_square}
+        return sorted(hit, key=lambda s: -_val(after.piece_at(s)))
+
     mate = None if after.is_game_over() else _allowed_mate_in_1(after)
     hanging_before = _hanging_pieces(board, me)
     hanging_after = _hanging_pieces(after, me)
+    if reply is not None:
+        fork = reply if _is_fork(after, reply) else None
+    else:
+        fork = next((m for m in after.legal_moves if _is_fork(after, m)), None)
     if mate is not None:
         what = f"This allows checkmate in one: your opponent plays {after.san(mate)}."
-        key = "back_rank" if "back_rank" in motifs else "allowed_mate"
-    elif move.to_square in hanging_after:
+        key = "back_rank" if _is_back_rank_mate(after, mate, me) else "allowed_mate"
+    elif taken(hanging_after & {move.to_square}):
         p = after.piece_at(move.to_square)
         defended = bool(after.attackers(me, move.to_square))
         how = "a cheaper piece can take it" if defended else "nothing protects it"
         what = f"Your {_pname(p)} on {_sq(move.to_square)} can be captured — {how}."
         key = "hung_piece"
-    elif hanging_after - hanging_before - {move.to_square}:
-        sq = sorted(hanging_after - hanging_before, key=lambda s: -_val(after.piece_at(s)))[0]
-        what = (
-            f"Moving this {_pname(board.piece_at(move.from_square))} left your "
-            f"{_pname(after.piece_at(sq))} on {_sq(sq)} unprotected."
-        )
+    elif taken(hanging_after - hanging_before - {move.to_square}):
+        sq = taken(hanging_after - hanging_before - {move.to_square})[0]
+        what = f"After this move your {_pname(after.piece_at(sq))} on {_sq(sq)} can be captured."
         key = "left_hanging"
-    elif (hanging_before & hanging_after) and move.from_square not in hanging_before:
-        sq = sorted(hanging_before & hanging_after, key=lambda s: -_val(after.piece_at(s)))[0]
+    elif taken(hanging_before & hanging_after):
+        sq = taken(hanging_before & hanging_after)[0]
         what = f"Your {_pname(after.piece_at(sq))} on {_sq(sq)} was under attack, and this move didn't save it."
         key = "ignored_threat"
-    else:
-        fork = next((m for m in after.legal_moves if _is_fork(after, m)), None) if not after.is_game_over() else None
-        if fork is not None:
-            targets = [t for t in _fork_targets(after, fork) if t]
-            what = (
-                f"This lets your opponent play {after.san(fork)}, a fork — one piece attacks your "
-                f"{_and(targets)} at the same time."
-            )
-            key = "allowed_fork"
-        elif reply_uci:
-            try:
-                reply = chess.Move.from_uci(reply_uci)
-            except ValueError:
-                reply = None
-            if reply is not None and reply in after.legal_moves:
-                san = after.san(reply)
-                victim = after.piece_at(reply.to_square)
-                after2 = after.copy(stack=False)
-                after2.push(reply)
-                capturer = after.piece_at(reply.from_square)
-                is_trade = bool(after2.attackers(me, reply.to_square)) and _val(capturer) >= _val(victim)
-                if classification == "inaccuracy":
-                    what = f"Not a big mistake, but a bit passive — your opponent can answer {san}."
-                elif after.is_capture(reply) and victim and _val(victim) >= 3 and not is_trade:
-                    what = f"Your opponent answers {san}, winning your {_pname(victim)}."
-                    key = "lost_material"
-                elif after.is_capture(reply) and victim and is_trade:
-                    what = f"Your opponent can trade with {san}, and after the trade you are worse off."
-                elif after.gives_check(reply):
-                    what = f"Your opponent answers {san} with check, and your position gets worse."
-                else:
-                    what = f"After {san}, your opponent gets the upper hand."
+    elif fork is not None:
+        targets = _fork_targets(after, fork)
+        what = (
+            f"This lets your opponent play {after.san(fork)}, a fork — one piece attacks your "
+            f"{_and(targets)} at the same time."
+        )
+        key = "allowed_fork"
+    elif reply is not None:
+        san = after.san(reply)
+        victim = after.piece_at(reply.to_square)
+        after2 = after.copy(stack=False)
+        after2.push(reply)
+        capturer = after.piece_at(reply.from_square)
+        is_trade = bool(after2.attackers(me, reply.to_square)) and _val(capturer) >= _val(victim)
+        if victim and _val(victim) >= 3 and not is_trade:
+            what = f"Your opponent answers {san}, winning your {_pname(victim)}."
+            key = "lost_material"
+        elif classification == "inaccuracy":
+            what = f"Not a big mistake. Your opponent's best reply is {san}."
+        elif victim and is_trade:
+            what = f"Your opponent can trade with {san}, and after the trade you are worse off."
+        elif after.gives_check(reply):
+            what = f"Your opponent answers {san} with check, and your position gets worse."
+        else:
+            what = f"Your opponent's best reply is {san}, and your position gets worse."
     if not what:
         what = "This lets your advantage slip."
     if win_before is not None and win_after is not None:
@@ -227,7 +267,7 @@ def explain(
             elif board.is_castling(best):
                 better = f"{bsan} — castling gets your king safe."
             elif board.gives_check(best):
-                better = f"{bsan} gives check and keeps the pressure on."
+                better = f"{bsan} gives check."
             else:
                 better = f"{bsan} was the better move."
             if len(line) > 1:

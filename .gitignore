@@ -33,6 +33,7 @@ frontend/dist/
 
 # Local engine binaries (rely on system stockfish on PATH)
 stockfish/
+!site/vendor/stockfish/
 *.nnue
 
 # Editor / OS

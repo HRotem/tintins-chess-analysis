@@ -13,20 +13,23 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
+import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCHEMA = 4
+SCHEMA = 6  # bump only when the engine analysis or the stored fields change (not for wording)
 
 
 def _parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--user", default=os.environ.get("CHESS_CHESSCOM_USERNAME", "Rotemtoem"))
-    ap.add_argument("--max", type=int, default=20, help="how many recent games to fetch")
+    ap.add_argument("--max", type=int, default=60, help="how many recent games to fetch")
     ap.add_argument("--out", default=os.path.join(ROOT, "_site"))
     ap.add_argument("--cache", default=os.path.join(ROOT, ".site-cache"))
     ap.add_argument("--keep", type=int, default=150, help="max games listed on the site")
@@ -34,8 +37,8 @@ def _parse_args() -> argparse.Namespace:
 
 
 def analyse_one(summary, user: str, data_dir: str) -> dict:
+    """Everything that needs the engine. The words are added later by `describe`."""
     from server.core import game_analysis, history
-    from server.core.plain_coach import compare_lines, explain, narrate_line, soften_summary
 
     sess = game_analysis.analyze_game(summary.pgn, player=user)
     rec = history.build_game_record(sess, data_dir=data_dir)
@@ -58,27 +61,8 @@ def analyse_one(summary, user: str, data_dir: str) -> dict:
     key_moments = []
     rec_by_ply = {m["ply"]: m for m in rec["mistakes"]}
     for i, m in enumerate(sess.mistakes):
-        reply = tl[m.ply].get("best_uci") if m.ply < len(tl) else None
-        ex = explain(
-            m.fen_before,
-            m.move_uci,
-            m.best_line_uci,
-            reply,
-            motifs=rec_by_ply.get(m.ply, {}).get("motifs"),
-            move_number=m.move_number,
-            win_before=m.win_before,
-            win_after=m.win_after,
-            classification=str(m.classification),
-        )
-        better_story = narrate_line(m.fen_before, m.best_line_uci, sess.player)
-        played_story = narrate_line(m.fen_before, [m.move_uci] + list(m.followup_uci), sess.player)
-        why = compare_lines(m.best_move_san, m.move_san, better_story, played_story, m.win_before, m.win_after)
-        better_story = soften_summary(better_story, played_story)
         key_moments.append(
             {
-                "better_story": better_story,
-                "played_story": played_story,
-                "why_better": why,
                 "index": i,
                 "ply": m.ply,
                 "label": f"{m.move_number}{'.' if m.color == 'white' else '...'}{m.move_san}",
@@ -89,9 +73,16 @@ def analyse_one(summary, user: str, data_dir: str) -> dict:
                 "best_line_san": m.best_line_san[:8],
                 "move_uci": m.move_uci,
                 "fen_before": m.fen_before,
+                "best_uci": m.best_line_uci[0] if m.best_line_uci else None,
+                "last_uci": tl[m.ply - 2].get("move_uci") if m.ply >= 2 else None,
+                "win_before": m.win_before,
+                "win_after": m.win_after,
+                "spent": m.seconds_spent,
+                "clock": m.clock_after,
+                "reply_uci": tl[m.ply].get("best_uci") if m.ply < len(tl) else None,
+                "followup_uci": list(m.followup_uci),
                 "phase": rec_by_ply.get(m.ply, {}).get("phase"),
                 "motifs": rec_by_ply.get(m.ply, {}).get("motifs", []),
-                **ex,
             }
         )
     try:
@@ -112,6 +103,92 @@ def analyse_one(summary, user: str, data_dir: str) -> dict:
         }
     )
     return rec
+
+
+def describe(rec: dict) -> dict:
+    """Add the plain-English explanations. No engine: runs on every build, so better wording
+    reaches old games without analysing them again."""
+    from server.core.plain_coach import compare_lines, explain, narrate_line, soften_summary
+
+    for k in rec["key_moments"]:
+        k.update(
+            explain(
+                k["fen_before"], k["move_uci"], k["best_line_uci"], k["reply_uci"], motifs=k["motifs"],
+                move_number=(k["ply"] + 1) // 2, win_before=k["win_before"], win_after=k["win_after"],
+                classification=k["cls"],
+            )
+        )
+        better = narrate_line(k["fen_before"], k["best_line_uci"], rec["my_color"])
+        played = narrate_line(k["fen_before"], [k["move_uci"], *k["followup_uci"]], rec["my_color"])
+        played_san = k["label"].split(".")[-1]
+        k["why_better"] = compare_lines(k["best_san"], played_san, better, played, k["win_before"], k["win_after"])
+        k["better_story"], k["played_story"] = soften_summary(better, played), played
+    return rec
+
+
+def _analyse_job(job: tuple) -> dict | None:
+    """One game, on a worker thread. The heavy work happens in the Stockfish processes."""
+    summary, user, data_dir = job
+    try:
+        return analyse_one(summary, user, data_dir)
+    except Exception as exc:  # noqa: BLE001 - one odd game must not break the site
+        print(f"    skipped {summary.url}: {exc}", file=sys.stderr, flush=True)
+        return None
+
+
+def _mistake_cards(records: list[dict]) -> list[dict]:
+    """Your own mistakes as practice positions (newest first), for the Practice tab.
+
+    Positions that were already hopeless are left out: there is nothing useful to find there.
+    """
+    keep = ("label", "cls", "drop", "best_san", "best_uci", "move_uci", "fen_before", "last_uci", "what",
+            "better", "tip", "theme", "why_better", "phase", "win_before", "win_after")
+    cards = []
+    for r in records:
+        for k in r["key_moments"]:
+            if k["cls"] not in ("blunder", "mistake") or not k.get("best_uci") or k["win_before"] < 10:
+                continue
+            cards.append({"id": f"{r['id']}-{k['ply']}", "game": r["id"], "ply": k["ply"], "opponent": r["opponent"],
+                          "date": r.get("date"), "color": r["my_color"], **{f: k.get(f) for f in keep}})
+    return cards
+
+
+# Lichess puzzle themes (CC0) the Practice tab offers, and the hardest rating worth showing here.
+PUZZLE_THEMES = ("fork", "hangingPiece", "mateIn1", "mateIn2", "backRankMate", "pin", "skewer",
+                 "discoveredAttack", "defensiveMove", "trappedPiece")
+PUZZLE_MAX_RATING = 1300
+
+
+def _puzzles() -> list[dict]:
+    path = os.path.join(ROOT, "server", "data", "puzzles", "baseline.jsonl.gz")
+    out = []
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        for line in fh:
+            p = json.loads(line)
+            themes = [t for t in p["themes"] if t in PUZZLE_THEMES]
+            if themes and p["rating"] <= PUZZLE_MAX_RATING and len(p["moves"]) <= 6:
+                out.append({"id": p["id"], "fen": p["fen"], "moves": p["moves"], "r": p["rating"], "t": themes})
+    return sorted(out, key=lambda p: p["r"])
+
+
+def _version_assets(out: str) -> None:
+    """Add ?v=<hash> to every JS/CSS reference so a phone never mixes files of two releases."""
+    names = [n for n in sorted(os.listdir(out)) if n.endswith((".js", ".css"))]
+    digest = hashlib.sha1()
+    for n in names:
+        with open(os.path.join(out, n), "rb") as fh:
+            digest.update(fh.read())
+    v = digest.hexdigest()[:10]
+    for n in [*names, "index.html"]:
+        path = os.path.join(out, n)
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        if n.endswith(".js"):
+            text = re.sub(r'(from |import\()"(\./[\w-]+\.js)"', rf'\1"\2?v={v}"', text)
+        elif n == "index.html":
+            text = re.sub(r'(src|href)="((?!vendor)[\w-]+\.(?:js|css))"', rf'\1="\2?v={v}"', text)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
 
 
 def _coach_focus(records: list[dict]) -> dict:
@@ -234,28 +311,36 @@ def main() -> int:
     os.environ.setdefault("CHESS_ANALYSIS_CACHE", "0")
     sys.path.insert(0, ROOT)
 
+    # Games are analysed side by side: one single-threaded engine per CPU core.
+    workers = os.cpu_count() or 2
+    os.environ.setdefault("CHESS_ENGINE_THREADS", "1")
+    os.environ.setdefault("CHESS_ENGINE_POOL_SIZE", str(workers))
+
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
     from server.core import chesscom, engine
 
     summaries = chesscom.fetch_user_games(args.user, max=args.max)
     print(f"Fetched {len(summaries)} games for {args.user}")
-    data_dir = os.environ["CHESS_DATA_DIR"]
+    todo = []
+    for s in summaries:
+        path = os.path.join(games_cache, f"{s.game_id}.json")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                if json.load(fh).get("site_schema") == SCHEMA:
+                    continue
+        todo.append((s, args.user, os.environ["CHESS_DATA_DIR"]))
     new = 0
     try:
-        for s in summaries:
-            path = os.path.join(games_cache, f"{s.game_id}.json")
-            if os.path.exists(path):
-                with open(path, encoding="utf-8") as fh:
-                    if json.load(fh).get("site_schema") == SCHEMA:
-                        continue
-            print(f"  analysing {s.date} {s.white} vs {s.black} ({s.url})", flush=True)
-            try:
-                rec = analyse_one(s, args.user, data_dir)
-            except Exception as exc:  # noqa: BLE001 - one odd game must not break the site
-                print(f"    skipped: {exc}", file=sys.stderr)
-                continue
-            with open(path, "w", encoding="utf-8") as fh:
-                json.dump(rec, fh, ensure_ascii=False)
-            new += 1
+        with ThreadPoolExecutor(workers) as pool:
+            for done in as_completed([pool.submit(_analyse_job, job) for job in todo]):
+                rec = done.result()
+                if rec is None:
+                    continue
+                with open(os.path.join(games_cache, f"{rec['id']}.json"), "w", encoding="utf-8") as fh:
+                    json.dump(rec, fh, ensure_ascii=False)
+                new += 1
+                print(f"  analysed {new}/{len(todo)}: {rec['date']} vs {rec['opponent']}", flush=True)
     finally:
         engine.shutdown()
     print(f"Analysed {new} new game(s)")
@@ -265,7 +350,7 @@ def main() -> int:
         with open(os.path.join(games_cache, name), encoding="utf-8") as fh:
             r = json.load(fh)
         if r.get("site_schema") == SCHEMA:
-            records.append(r)
+            records.append(describe(r))
     records.sort(key=lambda r: r.get("end_time") or 0, reverse=True)
     records = records[: args.keep]
 
@@ -280,6 +365,10 @@ def main() -> int:
     for f in ("favicon.svg", "apple-touch-icon.png"):
         shutil.copy(os.path.join(ROOT, "frontend", f), out)
     os.makedirs(os.path.join(out, "data", "games"), exist_ok=True)
+    for name, data in (("mistakes", _mistake_cards(records)), ("puzzles", _puzzles())):
+        with open(os.path.join(out, "data", f"{name}.json"), "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
+    _version_assets(out)
     listing = []
     for r in records:
         with open(os.path.join(out, "data", "games", f"{r['id']}.json"), "w", encoding="utf-8") as fh:
@@ -288,8 +377,10 @@ def main() -> int:
             {
                 k: r.get(k)
                 for k in ("id", "url", "date", "end_time", "white", "black", "my_color", "opponent", "opponent_elo",
-                          "player_elo", "player_result", "result", "accuracy", "counts", "opening", "speed", "time_control")
+                          "player_elo", "player_result", "result", "accuracy", "counts", "opening", "speed", "time_control", "phase_loss")
             }
+            | {"slips": [{"t": k["theme"], "p": k.get("phase"), "s": k.get("spent"), "c": k.get("clock")}
+                         for k in r["key_moments"] if k["cls"] in ("blunder", "mistake")]}
         )
     index = {
         "user": args.user,
@@ -301,6 +392,9 @@ def main() -> int:
     with open(os.path.join(out, "data", "index.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, ensure_ascii=False)
     open(os.path.join(out, ".nojekyll"), "w").close()
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.write(f"new_games={new}\n")
     print(f"Site written to {out} ({len(listing)} games)")
     return 0
 
