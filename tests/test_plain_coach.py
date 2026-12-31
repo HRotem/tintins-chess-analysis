@@ -93,6 +93,7 @@ def test_compare_lines_material_sacrifice_is_not_called_worse():
     better = {"material": -1, "summary": "Result: you lose a pawn.", "steps": []}
     played = {"material": 0, "summary": "Result: material stays even.", "steps": []}
     why = compare_lines("f4", "b3", better, played, 49, 35)
-    assert why.startswith("f4 gives up material for now (you end up a pawn down)")
+    assert why.startswith("Counting pieces doesn't explain this one")
+    assert "a pawn down" in why and "even on material" in why
     assert "Winning chances: 49% vs 35%." in why
-    assert "on purpose" in soften_summary(better, played)["summary"]
+    assert "still prefers" in soften_summary(better, played)["summary"]

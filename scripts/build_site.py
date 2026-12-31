@@ -20,7 +20,7 @@ import sys
 from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCHEMA = 3
+SCHEMA = 4
 
 
 def _parse_args() -> argparse.Namespace:
