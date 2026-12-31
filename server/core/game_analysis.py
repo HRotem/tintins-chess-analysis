@@ -91,6 +91,12 @@ def resolve_player(headers: dict[str, str], player: str) -> str:
     p = (player or "auto").lower()
     if p in ("white", "black"):
         return p
+    # A specific handle (e.g. "Rotemtoem"): match it against the PGN headers directly, so callers
+    # without a configured username (fresh machine, cloud) don't silently fall back to White.
+    if p != "auto":
+        for color in ("white", "black"):
+            if headers.get(color.capitalize(), "").lower().strip() == p.strip():
+                return color
     # auto: match any of my handles (CHESS_USERNAME + CHESS_ALIASES, plus handles learned from
     # uploads in identities.json) against the PGN headers.
     mine = {config.USERNAME.lower().strip()} | {a for _, a in config.USERNAME_ALIASES}
