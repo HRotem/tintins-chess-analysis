@@ -25,6 +25,7 @@ async function route() {
   document.getElementById("who").textContent = index.user;
   document.getElementById("foot").textContent = `Updated ${new Date(index.generated_at).toLocaleString()} · analysis by Stockfish`;
   const m = location.hash.match(/^#\/g\/(\w+)/);
+  document.body.classList.toggle("gamemode", !!m);
   if (m) return showGame(m[1]);
   showHome();
   window.scrollTo(0, 0);
@@ -113,20 +114,22 @@ function showHome() {
 
 function winSvg(moves, mine) {
   const n = moves.length;
-  const W = 600, H = 90;
+  const W = 600, H = 60;
   const val = (m) => { const w = m.win ?? 50; return mine === "white" ? w : 100 - w; };
   const x = (i) => (i / Math.max(n - 1, 1)) * W;
   const y = (v) => H - (v / 100) * H;
   const pts = moves.map((m, i) => `${x(i)},${y(val(m))}`).join(" ");
-  const dots = moves.map((m, i) => (m.mine && m.mi != null && i + 1 < n ? `<circle cx="${x(i + 1)}" cy="${y(val(moves[i + 1]))}" r="5" class="dot-${m.cls}" fill="${m.cls === "blunder" ? "#e05252" : m.cls === "mistake" ? "#e69a3c" : "#d8c45a"}"/>` : "")).join("");
-  return `<svg class="graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+  const col = (c) => (c === "blunder" ? "#e05252" : c === "mistake" ? "#e69a3c" : "#d8c45a");
+  const ticks = moves.map((m, i) => (m.mine && m.mi != null && i + 1 < n ? `<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${H}" stroke="${col(m.cls)}" stroke-width="4" opacity=".9"/>` : "")).join("");
+  return `<svg class="graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Winning chances; tap to jump">
     <rect width="${W}" height="${H}" fill="#302e2b"/>
-    <polygon points="0,${H} ${pts} ${W},${H}" fill="#e8e6e3" opacity=".85"/>
+    <polygon points="0,${H} ${pts} ${W},${H}" fill="#e8e6e3" opacity=".8"/>
     <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#777" stroke-dasharray="4 4"/>
-    ${dots}<line id="cursor" x1="0" x2="0" y1="0" y2="${H}" stroke="#7fa650" stroke-width="3"/></svg>
-    <div class="small muted">Your winning chances through the game (white area = you). Tap to jump.</div>`;
+    ${ticks}<line id="cursor" x1="0" x2="0" y1="0" y2="${H}" stroke="#7fa650" stroke-width="5"/></svg>`;
 }
 
+// Game view: one screen, no page scrolling. Board on top, then a thin win-chance strip, a row of
+// key-moment chips, the coach panel (the only part that scrolls, if ever) and the nav buttons.
 async function showGame(id) {
   app.innerHTML = `<p class="muted pad">Loading game…</p>`;
   let g;
@@ -134,88 +137,136 @@ async function showGame(id) {
   const mv = g.moves;
   const kms = g.key_moments;
   const [letter, cls] = RES[g.player_result] || ["?", "draw"];
+  const moveNo = (ply) => `${Math.ceil(ply / 2)}${ply % 2 ? "." : "…"}`;
   app.innerHTML = `
-    <section class="card">
-      <div style="display:flex;gap:12px;align-items:center">
-        <div class="res ${cls}">${letter}</div>
-        <div style="flex:1"><b>vs ${esc(g.opponent)} ${g.opponent_elo ? `(${g.opponent_elo})` : ""}</b>
-          <div class="small muted">${fmtDate(g.date)} · ${esc(g.speed)} · you played ${g.my_color} · ${esc(g.opening || "")}</div></div>
-        <div class="acc"><b>${g.accuracy}</b><div class="small muted">accuracy</div></div>
+    <div class="gv">
+      <div class="gv-top">
+        <a href="#/" class="back" aria-label="All games">‹</a>
+        <div class="res ${cls} sm">${letter}</div>
+        <div class="gv-title"><b>vs ${esc(g.opponent)}${g.opponent_elo ? ` (${g.opponent_elo})` : ""}</b>
+          <span class="muted small">${fmtDate(g.date)} · ${esc(g.speed)}</span></div>
+        <div class="gv-acc"><b>${g.accuracy}</b><span class="muted small">acc.</span></div>
       </div>
-      ${g.summary ? `<p style="margin-bottom:0">${esc(g.summary)}</p>` : ""}
-      <p class="small" style="margin-bottom:0"><a href="${esc(g.url)}" target="_blank" rel="noopener">Open on Chess.com ↗</a></p>
-    </section>
-    <div class="boardwrap"><div id="board"></div></div>
-    <div class="movecap" id="cap"></div>
-    <div class="nav">
-      <button id="first" aria-label="Previous key moment">⏮</button><button id="prev" aria-label="Previous move">◀</button><button id="next" aria-label="Next move">▶</button><button id="last" aria-label="Next key moment">⏭</button>
-    </div>
-    <div class="small muted" id="kmlabel" style="text-align:center;margin-top:-4px"></div>
-    <div class="nav" id="linebar" hidden><button id="exitline" class="primary">Back to the game</button></div>
-    <div class="card" style="padding:10px">${winSvg(mv, g.my_color)}</div>
-    <h2 class="pad" style="margin:0;padding-bottom:0">Key moments (${kms.length})</h2>
-    ${kms.length ? "" : `<p class="pad">No mistakes flagged — great game!</p>`}
-    ${kms.map((k) => `
-      <section class="card moment ${k.cls}" id="km${k.index}">
-        <h3><span class="badge ${k.cls}">${k.cls}</span> ${esc(k.label)} <span class="muted small">−${Math.round(k.drop)}%</span></h3>
-        <p>❌ ${esc(k.what)}</p>
-        ${k.better ? `<p>✅ ${esc(k.better)}</p>` : ""}
-        <div class="tip">💡 ${esc(k.tip)}</div>
-        <div class="row"><button data-show="${k.index}">Show on board</button>${k.best_line_uci?.length ? `<button data-line="${k.index}" class="primary">Play the better line ▶</button>` : ""}</div>
-      </section>`).join("")}`;
+      <div class="gv-main">
+        <div class="gv-left">
+          <div class="gv-board"><div id="board"></div></div>
+          ${winSvg(mv, g.my_color)}
+        </div>
+        <div class="gv-right">
+          <div class="chips" id="chips">${kms.map((k) => `<button class="chip ${k.cls}" data-km="${k.index}"><i></i>${esc(k.label)}</button>`).join("") || `<span class="muted small" style="padding:6px">No mistakes flagged — great game!</span>`}</div>
+          <div class="gv-panel" id="panel"></div>
+          <div class="gv-nav">
+            <button id="first" aria-label="Previous key moment">⏮</button><button id="prev" aria-label="Previous move">◀</button><button id="next" aria-label="Next move">▶</button><button id="last" aria-label="Next key moment">⏭</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
 
-  const orient = g.my_color;
   ground = Chessground(document.getElementById("board"), {
-    orientation: orient, viewOnly: true, coordinates: true, animation: { duration: 180 },
+    orientation: g.my_color, viewOnly: true, coordinates: true, animation: { duration: 180 },
     drawable: { enabled: false, visible: true },
   });
-  const cap = document.getElementById("cap");
-  const linebar = document.getElementById("linebar");
+  const panel = document.getElementById("panel");
+  const chips = document.getElementById("chips");
   const cursor = document.getElementById("cursor");
+  const kmNodes = kms.map((x) => x.ply - 1).sort((a, b) => a - b);
   let k = 0;
-  let line = null; // { km, step, fens: [], sans: [], ucis: [] }
-
+  let line = null; // { km, kind: "better"|"played", step, fens, steps }
   const toSq = (u) => (u ? [u.slice(0, 2), u.slice(2, 4)] : undefined);
-  let render = function () {
-    document.querySelectorAll(".moment.active").forEach((e) => e.classList.remove("active"));
-    if (line) {
-      const fen = line.fens[line.step];
-      const last = line.step > 0 ? toSq(line.ucis[line.step - 1]) : undefined;
-      ground.set({ fen, lastMove: last, drawable: { autoShapes: [] } });
-      cap.innerHTML = `<span class="muted">Better line:</span> ` + line.sans.map((s, i) => (i === line.step - 1 ? `<b style="color:#7fa650">${esc(s)}</b>` : esc(s))).join(" ");
-      linebar.hidden = false;
-      document.getElementById(`km${line.km.index}`)?.classList.add("active");
-      return;
+
+  function openLine(km, kind) {
+    const story0 = (kind === "better" ? km.better_story : km.played_story) || { steps: [] };
+    const c = new Chess(km.fen_before);
+    const fens = [c.fen()], steps = [];
+    for (const x of story0.steps) {
+      try { c.move({ from: x.uci.slice(0, 2), to: x.uci.slice(2, 4), promotion: x.uci[4] }); steps.push(x); fens.push(c.fen()); } catch { break; }
     }
-    linebar.hidden = true;
-    const node = mv[k];
-    const prev = k > 0 ? mv[k - 1] : null;
-    const shapes = [];
-    let text = k === 0 ? "Start of the game" : `${Math.ceil(k / 2)}${k % 2 ? "." : "..."} ${esc(prev.san)}`;
-    if (node.mine && node.mi != null && node.san) {
-      const [a, b] = toSq(node.uci);
-      shapes.push({ orig: a, dest: b, brush: "red" });
-      if (node.best_uci && node.best_uci !== node.uci) { const [c, d] = toSq(node.best_uci); shapes.push({ orig: c, dest: d, brush: "green" }); }
-      text = `You played <b class="c-${node.cls}">${esc(node.san)}</b> here (${node.cls}). Better: <b style="color:#7fa650">${esc(node.best_san)}</b>`;
-      document.getElementById(`km${node.mi}`)?.classList.add("active");
-    }
-    ground.set({ fen: node.fen, lastMove: prev ? toSq(prev.uci) : undefined, drawable: { autoShapes: shapes } });
-    cap.innerHTML = text;
-    if (cursor) { const X = (k / Math.max(mv.length - 1, 1)) * 600; cursor.setAttribute("x1", X); cursor.setAttribute("x2", X); }
+    line = { km, kind, step: 0, fens, steps };
+    render();
   }
-  const renderMoves = render;
-  render = () => {
-    renderMoves();
-    const at = line ? line.km.ply - 1 : k;
-    const i = kmNodes.indexOf(at);
+
+  function momentPanel(km) {
+    return `
+      <div class="ph"><span class="badge ${km.cls}">${km.cls}</span> <b>${esc(km.label)}</b> <span class="muted small">−${Math.round(km.drop)}%</span>
+        <span class="muted small" style="margin-left:auto">${kmNodes.indexOf(km.ply - 1) + 1}/${kmNodes.length}</span></div>
+      <p>❌ ${esc(km.what)}</p>
+      ${km.better ? `<p>✅ ${esc(km.better.replace(/ Example line: .*$/, ""))}</p>` : ""}
+      ${km.better_story?.steps?.length ? `<button class="primary wide" data-open="better">▶ See why ${esc(km.best_san)} is better</button>` : ""}
+      <p class="tip">💡 ${esc(km.tip)}</p>`;
+  }
+
+  function linePanel() {
+    const { km, kind, step, steps } = line;
+    const isBetter = kind === "better";
+    const done = step >= steps.length;
+    const story0 = isBetter ? km.better_story : km.played_story;
+    return `
+      <div class="tabs">
+        <button data-open="better" class="${isBetter ? "on" : ""}">✅ ${esc(km.best_san)}</button>
+        <button data-open="played" class="${isBetter ? "" : "on"}">❌ ${esc(km.label.replace(/^\d+\.+/, ""))}</button>
+        <button data-close class="x" aria-label="Back to the game">✕</button>
+      </div>
+      <ol class="steps">${steps.map((x, i) => {
+        const shown = i < step;
+        return `<li data-step="${i + 1}" class="${x.by}${i === step - 1 ? " cur" : ""}${shown ? "" : " future"}">${shown ? esc(x.text) : i === step ? `<i>Tap ▶ — what happens next?</i>` : "…"}</li>`;
+      }).join("")}</ol>
+      ${step === 0 ? `<p class="muted small">Position before your move. The blue arrow shows the next move.</p>` : ""}
+      ${done ? `<p class="result"><b>${esc(story0.summary)}</b></p><p class="why">💡 ${esc(km.why_better)}</p>
+        <button class="wide" data-open="${isBetter ? "played" : "better"}">${isBetter ? "Now see what happens after your move ▶" : `Compare with ${esc(km.best_san)} ▶`}</button>` : ""}`;
+  }
+
+  function render() {
+    let at;
+    if (line) {
+      const st = line.steps;
+      const last = line.step > 0 ? toSq(st[line.step - 1].uci) : undefined;
+      const next = line.step < st.length ? toSq(st[line.step].uci) : null;
+      ground.set({ fen: line.fens[line.step], lastMove: last, drawable: { autoShapes: next ? [{ orig: next[0], dest: next[1], brush: "blue" }] : [] } });
+      panel.innerHTML = linePanel();
+      at = line.km.ply - 1;
+    } else {
+      const node = mv[k];
+      const prev = k > 0 ? mv[k - 1] : null;
+      const shapes = [];
+      const km = node.mine && node.mi != null && node.san ? kms[node.mi] : null;
+      if (km) {
+        const [a, b] = toSq(node.uci);
+        shapes.push({ orig: a, dest: b, brush: "red" });
+        if (node.best_uci && node.best_uci !== node.uci) { const [c, d] = toSq(node.best_uci); shapes.push({ orig: c, dest: d, brush: "green" }); }
+        panel.innerHTML = momentPanel(km);
+      } else {
+        const where = k === 0 ? "Start of the game" : `After ${moveNo(k)} ${esc(prev.san)}`;
+        panel.innerHTML = `<div class="ph"><b>${where}</b></div>
+          ${g.summary ? `<p>${esc(g.summary)}</p>` : ""}
+          <p class="muted small">Tap a key moment above, or ⏮ ⏭ to jump between them. <a href="${esc(g.url)}" target="_blank" rel="noopener">Chess.com ↗</a></p>`;
+      }
+      ground.set({ fen: node.fen, lastMove: prev ? toSq(prev.uci) : undefined, drawable: { autoShapes: shapes } });
+      at = k;
+    }
+    panel.scrollTop = 0;
+    if (line) panel.querySelector("li.cur, li.future")?.scrollIntoView({ block: "nearest" });
+    // chips + nav state
+    const activeIdx = kmNodes.indexOf(at);
+    chips.querySelectorAll(".chip").forEach((c) => {
+      const on = kms[+c.dataset.km].ply - 1 === at && activeIdx >= 0;
+      c.classList.toggle("on", on);
+      if (on) chips.scrollTo({ left: c.offsetLeft - chips.clientWidth / 2 + c.clientWidth / 2, behavior: "smooth" });
+    });
     document.getElementById("first").disabled = !kmNodes.some((n) => n < at) && !line;
     document.getElementById("last").disabled = !kmNodes.some((n) => n > at);
-    document.getElementById("kmlabel").textContent = !kmNodes.length ? "" :
-      i >= 0 ? `Key moment ${i + 1} of ${kmNodes.length} · ⏮ ⏭ jump between them` : "⏮ ⏭ jump to key moments";
+    const X = (at / Math.max(mv.length - 1, 1)) * 600;
+    cursor.setAttribute("x1", X); cursor.setAttribute("x2", X);
+    panel.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => openLine(line ? line.km : kms[mv[k].mi], b.dataset.open)));
+    panel.querySelector("[data-close]")?.addEventListener("click", () => { k = line.km.ply - 1; line = null; render(); });
+    panel.querySelectorAll("li[data-step]").forEach((li) => (li.onclick = () => { if (+li.dataset.step <= line.step + 1) { line.step = +li.dataset.step; render(); } }));
+  }
+
+  const go = (d) => {
+    if (line) line.step = Math.max(0, Math.min(line.fens.length - 1, line.step + d));
+    else k = Math.max(0, Math.min(mv.length - 1, k + d));
+    render();
   };
-  const go = (n) => { if (line) { line.step = Math.max(0, Math.min(line.fens.length - 1, n === "first" ? 0 : n === "last" ? line.fens.length - 1 : line.step + n)); } else { k = Math.max(0, Math.min(mv.length - 1, n === "first" ? 0 : n === "last" ? mv.length - 1 : k + n)); } render(); };
-  // ⏮ / ⏭ jump straight between key moments (◀ / ▶ still step one move at a time).
-  const kmNodes = kms.map((x) => x.ply - 1).sort((a, b) => a - b);
+  // ⏮ / ⏭ jump straight between key moments (◀ / ▶ step one move, or one move of a line).
   const jumpKm = (dir) => {
     if (line) { k = line.km.ply - 1; line = null; }
     const target = dir < 0 ? kmNodes.filter((n) => n < k).pop() : kmNodes.find((n) => n > k);
@@ -226,7 +277,7 @@ async function showGame(id) {
   document.getElementById("prev").onclick = () => go(-1);
   document.getElementById("next").onclick = () => go(1);
   document.getElementById("last").onclick = () => jumpKm(1);
-  document.getElementById("exitline").onclick = () => { const p = line.km.ply - 1; line = null; k = p; render(); };
+  chips.querySelectorAll(".chip").forEach((c) => (c.onclick = () => { line = null; k = kms[+c.dataset.km].ply - 1; render(); }));
   keyHandler = (e) => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowUp") jumpKm(-1); if (e.key === "ArrowDown") jumpKm(1); };
   document.addEventListener("keydown", keyHandler);
   const svg = app.querySelector(".graph");
@@ -234,23 +285,10 @@ async function showGame(id) {
     const r = svg.getBoundingClientRect();
     line = null; k = Math.round(((e.clientX - r.left) / r.width) * (mv.length - 1)); render();
   });
-  const boardTop = () => document.querySelector(".boardwrap").scrollIntoView({ behavior: "smooth", block: "start" });
-  app.querySelectorAll("[data-show]").forEach((b) => (b.onclick = () => { line = null; k = kms[+b.dataset.show].ply - 1; render(); boardTop(); }));
-  app.querySelectorAll("[data-line]").forEach((b) => (b.onclick = () => {
-    const km = kms[+b.dataset.line];
-    const c = new Chess(km.fen_before);
-    const fens = [c.fen()], sans = [], ucis = [];
-    for (const u of km.best_line_uci) {
-      try { const r = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); sans.push(r.san); ucis.push(u); fens.push(c.fen()); } catch { break; }
-    }
-    line = { km, step: 1, fens, sans, ucis };
-    render(); boardTop();
-  }));
   // Open at the biggest mistake if there is one.
   const worst = kms.slice().sort((a, b) => b.drop - a.drop)[0];
   k = worst ? worst.ply - 1 : 0;
   render();
-  window.scrollTo(0, 0);
 }
 
 window.addEventListener("hashchange", route);
