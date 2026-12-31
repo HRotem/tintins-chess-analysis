@@ -272,7 +272,7 @@ def _threat_after(b: chess.Board, move: chess.Move) -> Optional[str]:
     return None if best is None else _pname(b.piece_at(best))
 
 
-def narrate_line(fen: str, line_uci: list[str], me: str, *, max_plies: int = 8) -> dict:
+def narrate_line(fen: str, line_uci: list[str], me: str, *, max_plies: int = 10) -> dict:
     """Explain each move of a line in plain words, plus a one-line result.
 
     `me` is "white"/"black" (the reviewed player). Returns {"steps": [{uci, san, by, text}],
@@ -299,6 +299,7 @@ def narrate_line(fen: str, line_uci: list[str], me: str, *, max_plies: int = 8) 
         if board.is_en_passant(move):
             victim = chess.Piece(chess.PAWN, not board.turn)
         was_attacked = _is_hanging(board, move.from_square) if moved and moved.piece_type != chess.PAWN else False
+        in_check = board.is_check()
         is_castle = board.is_castling(move)
         is_fork = _is_fork(board, move)
         board.push(move)
@@ -313,6 +314,8 @@ def narrate_line(fen: str, line_uci: list[str], me: str, *, max_plies: int = 8) 
                 text = f"{who} take{'s' if not mine else ''} {their} {_pname(victim)} ({san})."
             elif move.promotion:
                 text = f"{who} promote{'s' if not mine else ''} to a {chess.piece_name(move.promotion)} ({san})."
+            elif in_check and not victim:
+                text = f"{who} get{'s' if not mine else ''} out of check ({san})."
             elif was_attacked:
                 text = f"{who} move{'s' if not mine else ''} the {_pname(moved)} out of danger ({san})."
             else:
@@ -358,12 +361,31 @@ def _outcome_phrase(story: dict) -> str:
 
 def compare_lines(best_san: str, played_san: str, better: dict, played: dict,
                   win_better: float | None, win_played: float | None) -> str:
-    """One sentence on why the better move beats the played one, from the two narrated lines."""
+    """Why the better move beats the played one.
+
+    The verdict comes from the engine's winning chances (it weighs the whole position: activity,
+    king safety, threats). Material from the narrated lines is only used as the reason when it
+    agrees; when the better move gives material up for now, say so honestly.
+    """
     b, p = _outcome_phrase(better), _outcome_phrase(played)
     chances = ""
     if win_better is not None and win_played is not None:
         chances = f" Winning chances: {round(win_better)}% vs {round(win_played)}%."
-    if b == p:
-        return (f"Material ends up the same either way, but {best_san} leaves you a better position than "
-                f"{played_san}.{chances}")
-    return f"With {best_san} you end up {b}; after {played_san} you end up {p}.{chances}"
+    mate_b = better["summary"].startswith("It ends in checkmate") and "you win" in better["summary"]
+    if mate_b or better["material"] > played["material"]:
+        return f"With {best_san} you end up {b}; after {played_san} you end up {p}.{chances}"
+    if better["material"] < played["material"]:
+        return (f"{best_san} gives up material for now (you end up {b}), but your pieces get much more "
+                f"active and the engine expects you to get it back or win more later. After "
+                f"{played_san} you keep material ({p}), but your position is worse.{chances}")
+    return (f"Material ends up the same either way, but {best_san} leaves your pieces better placed and "
+            f"your opponent with fewer good moves than after {played_san}.{chances}")
+
+
+def soften_summary(story: dict, other: dict) -> dict:
+    """For the better line: don't end on a scary 'you lose a pawn' when it's a deliberate sacrifice."""
+    if story["material"] < 0 and story["material"] < other["material"]:
+        story = dict(story)
+        story["summary"] = (f"For now you're {_material_words(-story['material'])} down on purpose — "
+                            "the engine still rates this position higher (see below).")
+    return story

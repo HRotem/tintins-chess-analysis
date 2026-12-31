@@ -85,3 +85,14 @@ def test_narrate_line_checkmate():
     out = narrate_line(fen, ["h5f7"], "white")
     assert out["steps"][0]["text"] == "You play Qxf7# — checkmate!"
     assert out["summary"] == "It ends in checkmate — you win."
+
+
+def test_compare_lines_material_sacrifice_is_not_called_worse():
+    from server.core.plain_coach import compare_lines, soften_summary
+
+    better = {"material": -1, "summary": "Result: you lose a pawn.", "steps": []}
+    played = {"material": 0, "summary": "Result: material stays even.", "steps": []}
+    why = compare_lines("f4", "b3", better, played, 49, 35)
+    assert why.startswith("f4 gives up material for now (you end up a pawn down)")
+    assert "Winning chances: 49% vs 35%." in why
+    assert "on purpose" in soften_summary(better, played)["summary"]
