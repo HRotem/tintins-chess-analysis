@@ -58,3 +58,6 @@ button:disabled { opacity: .4; }
 .spark { width: 100%; height: 60px; display: block; }
 [hidden] { display: none !important; }
 .boardwrap { scroll-margin-top: 64px; }
+/* No double-tap zoom on iPhone (rapid taps on ◀ ▶ zoomed the page); pinch-zoom still works. */
+html, body, button, a, .graph, #board { touch-action: manipulation; }
+button, a, .graph, #board { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
