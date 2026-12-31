@@ -20,6 +20,9 @@ one Python process sharing one engine pool and one review session.
 - `server/web/` — FastAPI app and routes for the board
 - `frontend/` — no-build vanilla JS board (vendored chessground/chess.js); shipped into the wheel
   as `server/_frontend`
+- `site/` — the static coach website (GitHub Pages): `app.js` router/home/games/openings, `train.js`
+  trainer, `play.js` vs computer, `progress.js`, `engine.js` in-browser Stockfish; built by
+  `scripts/build_site.py`, deployed by `.github/workflows/coach-site.yml`
 - `scripts/` — launcher helpers, Stockfish download, build scripts
 
 ## Notes

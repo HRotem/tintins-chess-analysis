@@ -14,7 +14,7 @@ on:
     inputs:
       max_games:
         description: "How many recent games to fetch"
-        default: "20"
+        default: "60"
 
 permissions:
   contents: read
@@ -28,6 +28,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.decide.outputs.publish }}
     env:
       CHESS_USER: Rotemtoem
     steps:
@@ -45,14 +47,24 @@ jobs:
           restore-keys: site-cache-
 
       - name: Build the site
-        run: uv run python scripts/build_site.py --user "$CHESS_USER" --max "${{ inputs.max_games || '20' }}" --out _site --cache .site-cache
+        id: site
+        run: uv run python scripts/build_site.py --user "$CHESS_USER" --max "${{ inputs.max_games || '60' }}" --out _site --cache .site-cache
+
+      # The 30-minute check publishes only when there is a new game (or once a day, in case an
+      # earlier deploy failed); pushes and manual runs always publish.
+      - id: decide
+        env:
+          NEW: ${{ steps.site.outputs.new_games }}
+        run: if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "${NEW:-0}" != 0 ] || [ "$(date -u +%H)" = 04 ]; then echo "publish=true" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.decide.outputs.publish == 'true'
         with:
           path: _site
 
   deploy:
     needs: build
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
   <meta name="theme-color" content="#161512" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Chess Coach" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Chess Coach</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -19,6 +23,9 @@
     <span id="who" class="muted"></span>
   </header>
   <main id="app"><p class="muted pad">Loading…</p></main>
+  <nav class="tabbar" aria-label="Main">
+    <a href="#/" data-tab="today"><i>☀️</i>Today</a><a href="#/practice" data-tab="practice"><i>🎯</i>Practice</a><a href="#/games" data-tab="games"><i>♟</i>Games</a><a href="#/openings" data-tab="openings"><i>📖</i>Openings</a><a href="#/progress" data-tab="progress"><i>📈</i>Progress</a>
+  </nav>
   <footer class="muted pad small" id="foot"></footer>
   <script type="module" src="app.js"></script>
 </body>

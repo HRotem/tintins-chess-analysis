@@ -1,45 +1,56 @@
-import { Chessground } from "./vendor/chessground.min.js";
-import { Chess } from "./vendor/chess.min.js";
+import { Chess, Chessground, GOAL, S, alive, app, clearCache, dayKey, dueCards, esc, fmtDate, getJSON, load, plural, save, store, streak,
+  themeLabel, tick, today, weaknesses } from "./common.js";
+import { showPractice, trainMistakes, trainPuzzles } from "./train.js";
+import { showPlay, showPlaySetup } from "./play.js";
+import { showProgress } from "./progress.js";
 
-const app = document.getElementById("app");
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const getJSON = (u) => fetch(u, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
-let index = null;
 let ground = null;
-let keyHandler = null;
+let loadedAt = 0;
 
 const RES = { win: ["W", "win"], loss: ["L", "loss"], draw: ["½", "draw"] };
-const fmtDate = (d) => (d || "").replaceAll(".", "-");
 const counts = (c = {}) =>
   ["blunder", "mistake", "inaccuracy"].filter((k) => c[k]).map((k) => `<span class="c-${k}">${c[k]} ${k === "inaccuracy" ? "inacc." : k}${c[k] > 1 && k !== "inaccuracy" ? "s" : ""}</span>`).join(" · ") || '<span class="muted">clean</span>';
 
-async function route() {
-  if (keyHandler) { document.removeEventListener("keydown", keyHandler); keyHandler = null; }
-  ground = null;
-  try {
-    if (!index) index = await getJSON("data/index.json");
-  } catch (e) {
-    app.innerHTML = `<p class="pad">No data yet — the site is still being built.</p>`;
-    return;
-  }
-  document.getElementById("who").textContent = index.user;
-  document.getElementById("foot").textContent = `Updated ${new Date(index.generated_at).toLocaleString()} · analysis by Stockfish`;
-  const m = location.hash.match(/^#\/g\/(\w+)/);
-  const o = location.hash.match(/^#\/o\/([\w-]+)/);
-  document.body.classList.toggle("gamemode", !!(m || o));
-  if (o) return showGuide(o[1]);
-  if (m) return showGame(m[1]);
-  showHome();
-  window.scrollTo(0, 0);
-}
+// Full-screen board pages hide the header and tab bar.
+const PAGES = [
+  [/^#\/g\/(\w+)(?:\/(\d+))?$/, (m) => showGame(m[1], +m[2] || 0), "games", true],
+  [/^#\/o\/([\w-]+)(?:\?(\d+))?$/, (m) => showGuide(m[1], +m[2] || 0), "openings", true],
+  [/^#\/t\/card\/([\w-]+)$/, (m) => trainMistakes(m[1], true), "practice", true],
+  [/^#\/t\/mistakes(?:\/(\w+))?$/, (m) => trainMistakes(m[1]), "practice", true],
+  [/^#\/t\/puzzles(?:\/(\w+))?$/, (m) => trainPuzzles(m[1]), "practice", true],
+  [/^#\/play\/(white|black|resume)(?:\/(.+))?$/, (m) => showPlay(m[1], m[2]), "practice", true],
+  [/^#\/play$/, showPlaySetup, "practice"],
+  [/^#\/practice$/, showPractice, "practice"],
+  [/^#\/games$/, showGames, "games"],
+  [/^#\/openings$/, showOpenings, "openings"],
+  [/^#\/progress$/, showProgress, "progress"],
+];
 
-function sparkline(values, h = 60) {
-  const v = values.filter((x) => typeof x === "number");
-  if (v.length < 2) return "";
-  const min = Math.min(...v), max = Math.max(...v), span = Math.max(max - min, 10);
-  const pts = v.map((x, i) => `${(i / (v.length - 1)) * 300},${h - 6 - ((x - min) / span) * (h - 12)}`).join(" ");
-  return `<svg class="spark" viewBox="0 0 300 ${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#7fa650" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
-    <div class="small muted" style="display:flex;justify-content:space-between"><span>${v[0]}</span><span>now ${v[v.length - 1]}</span></div>`;
+async function route() {
+  S.cleanup?.();
+  S.cleanup = null; S.keyHandler = null; ground = null;
+  const token = ++S.token;
+  if (!S.index) {
+    try {
+      S.index = await getJSON("data/index.json");
+      loadedAt = Date.now();
+    } catch {
+      if (!alive(token)) return;
+      document.body.classList.remove("gamemode");
+      app.innerHTML = `<section class="card"><p>Couldn't load your games. Check your connection.</p><button class="primary wide" id="retry">Try again</button></section>`;
+      document.getElementById("retry").onclick = route;
+      return;
+    }
+    if (!alive(token)) return;
+  }
+  document.getElementById("who").textContent = S.index.user;
+  document.getElementById("foot").textContent = `Updated ${new Date(S.index.generated_at).toLocaleString()} · analysis by Stockfish`;
+  let page = [null, showHome, "today"], match = null;
+  for (const x of PAGES) if ((match = location.hash.match(x[0]))) { page = x; break; }
+  document.body.classList.toggle("gamemode", !!page[3]);
+  document.querySelectorAll(".tabbar a").forEach((a) => (a.dataset.tab === page[2] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  window.scrollTo(0, 0);
+  page[1](match);
 }
 
 // The GitHub page where one tap on "Run workflow" re-analyses (the site can't hold a token).
@@ -50,8 +61,8 @@ async function checkNewGames() {
   const box = document.getElementById("newgames");
   if (!box) return;
   try {
-    const latest = Math.max(0, ...index.games.map((g) => g.end_time || 0));
-    const arch = await getJSON(`https://api.chess.com/pub/player/${encodeURIComponent(index.user.toLowerCase())}/games/archives`);
+    const latest = Math.max(0, ...S.index.games.map((g) => g.end_time || 0));
+    const arch = await getJSON(`https://api.chess.com/pub/player/${encodeURIComponent(S.index.user.toLowerCase())}/games/archives`);
     const urls = (arch.archives || []).slice(-2);
     let n = 0;
     for (const u of urls) {
@@ -69,62 +80,87 @@ async function checkNewGames() {
       <p class="small muted" style="margin:6px 0 10px">The site updates by itself every 30 minutes. In a hurry? Tap below, then <b>Run workflow</b> — the review appears here in about 3 minutes.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="${RUN_URL}" target="_blank" rel="noopener"><button class="primary">Update now ↗</button></a>
       <button id="reload">Refresh</button></div></section>`;
-    document.getElementById("reload").onclick = () => { index = null; route(); };
+    document.getElementById("reload").onclick = () => { S.index = null; clearCache(); route(); };
   } catch (e) {
     /* Chess.com unreachable: just skip the check. */
   }
 }
 
-function showHome() {
-  const g = index.games;
-  const c = index.coach || {};
-  const st = c.stats || {};
-  const res = st.results || {};
-  // Ratings differ per time control, so chart only the mode played most.
-  const modeCount = {};
-  g.forEach((x) => (modeCount[x.speed] = (modeCount[x.speed] || 0) + 1));
-  const mode = Object.keys(modeCount).sort((a, b) => modeCount[b] - modeCount[a])[0];
-  const ratings = g.filter((x) => x.speed === mode).reverse().map((x) => x.player_elo);
-  const focus = (c.focus || []).map((f) => `<li><b>${esc(f.label)}</b> <span class="muted small">(${f.count}× in last ${c.recent_games} games)</span><div class="tip">${esc(f.tip)}</div></li>`).join("");
-  app.innerHTML = `
-    <div id="newgames"></div>
-    <section class="card">
-      <h2>Last ${c.recent_games || 0} games</h2>
-      <div class="stats">
-        <div class="stat"><b>${st.avg_accuracy ?? "–"}</b><span>avg accuracy</span></div>
-        <div class="stat"><b>${st.mistakes_per_game?.blunder ?? "–"}</b><span>blunders / game</span></div>
-        <div class="stat"><b>${res.win ?? 0}-${res.loss ?? 0}-${res.draw ?? 0}</b><span>W-L-D</span></div>
-      </div>
-      ${sparkline(ratings) ? `<h2 style="margin-top:14px">${esc(mode[0].toUpperCase() + mode.slice(1))} rating</h2>${sparkline(ratings)}` : ""}
-    </section>
-    ${focus ? `<section class="card focus"><h2>🎯 What to work on</h2><ul style="padding-left:18px;margin:0">${focus}</ul>
-      ${st.weakest_phase ? `<p class="small muted" style="margin-bottom:0">Most points lost in the <b>${esc(st.weakest_phase)}</b>.</p>` : ""}</section>` : ""}
-    <section class="card"><h2>📖 Your openings</h2><p class="small muted" style="margin:0 0 6px">Tap one to learn the plan move by move, then practise it on the board.</p><div id="openings">Loading…</div></section>
-    <h2 class="pad" style="margin:0;padding-bottom:0">Games</h2>
-    ${g.map((x) => {
-      const [letter, cls] = RES[x.player_result] || ["?", "draw"];
-      return `<a class="game" href="#/g/${x.id}">
-        <div class="res ${cls}">${letter}</div>
-        <div class="mid"><div>vs ${esc(x.opponent)} ${x.opponent_elo ? `(${x.opponent_elo})` : ""}</div>
-          <div class="small muted">${fmtDate(x.date)} · ${esc(x.speed || "")} · as ${x.my_color}</div>
-          <div class="dots">${counts(x.counts)}</div></div>
-        <div class="acc"><b>${x.accuracy ?? "–"}</b><div class="small muted">accuracy</div></div></a>`;
-    }).join("")}`;
+const gameRow = (x) => {
+  const [letter, cls] = RES[x.player_result] || ["?", "draw"];
+  return `<a class="game" href="#/g/${x.id}">
+    <div class="res ${cls}">${letter}</div>
+    <div class="mid"><div>vs ${esc(x.opponent)} ${x.opponent_elo ? `(${x.opponent_elo})` : ""}</div>
+      <div class="small muted">${fmtDate(x.date)} · ${esc(x.speed || "")} · as ${x.my_color}</div>
+      <div class="dots">${counts(x.counts)}</div></div>
+    <div class="acc"><b>${x.accuracy ?? "–"}</b><div class="small muted">accuracy</div></div></a>`;
+};
+
+/** The opening line to practise next: from your most-played guides, the one practised longest ago. */
+function nextLine(guides) {
+  const games = Object.fromEntries((S.index.openings || []).map((o) => [o.id, o.games]));
+  const lines = guides.slice().sort((a, b) => (games[b.id] || 0) - (games[a.id] || 0)).slice(0, 3)
+    .flatMap((gd) => gd.lines.map((l, i) => ({ gd, l, i, at: store.lines[`${gd.id}/${l.id}`] || "" })));
+  return lines.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))[0];
+}
+
+async function showHome() {
+  const token = S.token, g = S.index.games;
+  app.innerHTML = `<div id="newgames"></div><section class="card" id="plan"><h2>Today's training</h2><p class="muted small">Loading…</p></section>
+    ${g.length ? `<h2 class="sec">Your last game</h2>${gameRow(g[0])}` : ""}<div id="focus"></div>
+    ${g.length > 1 ? `<h2 class="sec">Earlier games</h2>${g.slice(1, 4).map(gameRow).join("")}<a class="btn wide" href="#/games">All ${g.length} games</a>` : ""}`;
   checkNewGames();
-  showOpeningCards();
+  const weak = weaknesses(g.slice(0, 20))[0];
+  if (weak) {
+    const tip = (S.index.coach?.focus || []).find((f) => f.theme === weak[0])?.tip;
+    document.getElementById("focus").innerHTML = `<section class="card"><h2>🎯 Your main thing to fix</h2><p><b>${esc(themeLabel(weak[0]))}</b> <span class="muted small">— ${plural(weak[1], "time")} in your last ${Math.min(20, g.length)} games</span></p>
+      ${tip ? `<p class="small muted">${esc(tip)}</p>` : ""}<a class="btn wide" href="#/t/mistakes/${esc(weak[0])}">Practise these positions</a></section>`;
+  }
+  const [cards, guides] = await Promise.all([load("data/mistakes.json").catch(() => []), loadGuides().catch(() => [])]);
+  if (!alive(token)) return;
+  const t = today(), due = dueCards(cards).length, line = guides.length ? nextLine(guides) : null;
+  const goalM = Math.min(GOAL.m, due + (t.m || 0));
+  const rows = [
+    goalM ? ["#/t/mistakes", "Fix your own mistakes", t.m || 0, goalM] : null,
+    ["#/t/puzzles", "Puzzles for your weak spots", t.p || 0, GOAL.p],
+    line ? [`#/o/${line.gd.id}?${line.i}`, `Opening: ${line.gd.title}, ${line.l.name}`, t.o || 0, GOAL.o] : null,
+  ].filter(Boolean);
+  const next = rows.find((r) => r[2] < r[3]);
+  const days = streak();
+  document.getElementById("plan").innerHTML = `<div class="ph"><h2>Today's training</h2>${days ? `<span class="small">🔥 ${plural(days, "day")}</span>` : ""}</div>
+    ${rows.map(([href, name, n, goal]) => `<a class="task${n >= goal ? " done" : ""}" href="${href}"><i>${n >= goal ? "✓" : ""}</i><span>${esc(name)}</span><b class="small">${Math.min(n, goal)}/${goal}</b></a>`).join("")}
+    ${next ? `<a class="btn primary wide" href="${next[0]}">${rows.some((r) => r[2]) ? "Continue" : "Start"}</a>` : `<p class="why">🎉 Done for today. Go play a game, or keep practising.</p>`}`;
+}
+
+function showGames() {
+  let filter = "all";
+  const tests = { all: () => true, loss: (x) => x.player_result === "loss", win: (x) => x.player_result === "win", white: (x) => x.my_color === "white", black: (x) => x.my_color === "black" };
+  const names = { all: "All", loss: "Losses", win: "Wins", white: "As White", black: "As Black" };
+  const draw = () => {
+    const list = S.index.games.filter(tests[filter]);
+    app.innerHTML = `<div class="wrap">${Object.keys(names).map((k) => `<button class="pill ${k === filter ? "on" : ""}" data-f="${k}" aria-pressed="${k === filter}">${names[k]}</button>`).join("")}</div>
+      ${list.map(gameRow).join("") || `<p class="muted pad">No games here.</p>`}`;
+    app.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { filter = b.dataset.f; draw(); }));
+  };
+  draw();
 }
 
 // ---------------------------------------------------------------- openings
-let guidesCache = null;
-const loadGuides = async () => (guidesCache ||= (await getJSON("openings.json")).guides);
+const loadGuides = async () => (await load("openings.json")).guides;
 const fenAfter = (sans) => { const c = new Chess(); for (const x of sans) c.move(x); return c.fen(); };
+
+function showOpenings() {
+  app.innerHTML = `<section class="card"><h2>📖 Your openings</h2><p class="small muted">Learn the plan move by move, then play it from memory.</p><div id="openings">Loading…</div></section>`;
+  showOpeningCards();
+}
 
 async function showOpeningCards() {
   const box = document.getElementById("openings");
   if (!box) return;
   let guides;
-  try { guides = await loadGuides(); } catch { box.textContent = ""; return; }
-  const stats = Object.fromEntries((index.openings || []).map((o) => [o.id, o]));
+  try { guides = await loadGuides(); } catch { box.textContent = "Couldn't load the openings."; return; }
+  if (!document.body.contains(box)) return;
+  const stats = Object.fromEntries((S.index.openings || []).map((o) => [o.id, o]));
   const sorted = guides.slice().sort((a, b) => (stats[b.id]?.games || 0) - (stats[a.id]?.games || 0));
   box.innerHTML = sorted.map((gd) => {
     const st = stats[gd.id] || { games: 0, deviations: [] };
@@ -139,23 +175,25 @@ async function showOpeningCards() {
   box.querySelectorAll(".mini").forEach((el) => Chessground(el, { fen: el.dataset.fen, orientation: el.dataset.orient, viewOnly: true, coordinates: false, drawable: { visible: false } }));
 }
 
-async function showGuide(id) {
+async function showGuide(id, startLine = 0) {
   app.innerHTML = `<p class="muted pad">Loading…</p>`;
+  const token = S.token;
   const guides = await loadGuides().catch(() => []);
+  if (!alive(token)) return;
   const gd = guides.find((x) => x.id === id);
   if (!gd) { app.innerHTML = `<p class="pad">Guide not found. <a href="#/">Back</a></p>`; return; }
-  const st = (index.openings || []).find((o) => o.id === id) || { games: 0, deviations: [] };
+  const st = (S.index.openings || []).find((o) => o.id === id) || { games: 0, deviations: [] };
   const me = gd.color;
   app.innerHTML = `
     <div class="gv">
       <div class="gv-top">
-        <a href="#/" class="back" aria-label="Home">‹</a>
+        <a href="#/openings" class="back" aria-label="All openings">‹</a>
         <div class="gv-title"><b>${esc(gd.title)}</b><span class="muted small">${esc(gd.subtitle)}</span></div>
       </div>
       <div class="gv-main">
         <div class="gv-left"><div class="gv-board"><div id="board"></div></div></div>
         <div class="gv-right">
-          <div class="chips" id="chips">${gd.lines.map((l, i) => `<button class="chip" data-line="${i}">${esc(l.name)}</button>`).join("")}</div>
+          <div class="chips" id="chips">${gd.lines.map((l, i) => `<button class="chip" data-line="${i}">${store.lines[`${gd.id}/${l.id}`] ? "✓ " : ""}${esc(l.name)}</button>`).join("")}</div>
           <div class="gv-panel" id="panel"></div>
           <div class="gv-nav">
             <button id="first" aria-label="Start of line">⏮</button><button id="prev" aria-label="Back">◀</button><button id="next" aria-label="Forward">▶</button><button id="last" aria-label="End of line">⏭</button>
@@ -169,7 +207,8 @@ async function showGuide(id) {
   });
   const panel = document.getElementById("panel");
   const chips = document.getElementById("chips");
-  let li = 0, step = 0, mode = "learn", feedback = "", hint = false, timer = null;
+  let li = startLine < gd.lines.length ? startLine : 0, step = 0, mode = "learn", feedback = "", hint = false, timer = null, counted = false;
+  S.cleanup = () => clearTimeout(timer);
   const line = () => gd.lines[li].moves;
   const myTurnAt = (n) => (n % 2 === 0) === (me === "white"); // ply n (0-based) is White's when n even
   const label = (n) => `${Math.floor(n / 2) + 1}${n % 2 ? "..." : "."}`;
@@ -184,6 +223,8 @@ async function showGuide(id) {
     const done = step >= moves.length;
     let shapes = [];
     const next = !done ? (() => { const t = new Chess(c.fen()); const r = t.move(moves[step][0]); return [r.from, r.to]; })() : null;
+    if (mode === "practice" && done && !counted) { counted = true; store.lines[`${gd.id}/${gd.lines[li].id}`] = dayKey(); save(); tick("o"); }
+    if (!done) counted = false;
     const practiceMyTurn = mode === "practice" && !done && myTurnAt(step);
     if (next && (mode === "learn" || hint)) shapes = [{ orig: next[0], dest: next[1], brush: mode === "learn" ? "blue" : "green" }];
     ground.set({
@@ -206,7 +247,7 @@ async function showGuide(id) {
         body = prevNote + (done ? `<p class="why">✓ End of this line — now try <b>🎯 Practice</b> to play it yourself, or pick another line above.</p>` : "");
       }
     } else {
-      if (done) body = `${prevNote}<p class="why">🎉 You played the whole line! Pick another line above, or ⏮ to go again.</p>`;
+      if (done) body = `${prevNote}<p class="why">🎉 You played the whole line! Pick another line above, or ⏮ to go again.</p><a class="btn wide" href="#/play/${me}/${encodeURIComponent(c.fen())}">Play on against the computer</a>`;
       else if (practiceMyTurn) body = `${prevNote}<p><b>Your move (${label(step)})</b> — play the plan move on the board.</p>${feedback ? `<p class="c-mistake">${feedback}</p>` : ""}
         ${hint ? `<p class="small muted">Hint shown in green: ${esc(moves[step][0])} — ${esc(moves[step][1])}</p>` : `<button class="wide" data-hint>💡 Show me</button>`}`;
       else body = `${prevNote}<p class="muted">Your opponent is thinking…</p>`;
@@ -236,8 +277,7 @@ async function showGuide(id) {
   document.getElementById("next").onclick = () => set(step + 1);
   document.getElementById("last").onclick = () => set(line().length);
   chips.querySelectorAll(".chip").forEach((b) => (b.onclick = () => { li = +b.dataset.line; step = 0; feedback = ""; hint = false; render(); }));
-  keyHandler = (e) => { if (e.key === "ArrowLeft") document.getElementById("prev").click(); if (e.key === "ArrowRight" && mode === "learn") set(step + 1); };
-  document.addEventListener("keydown", keyHandler);
+  S.keyHandler = (e) => { if (e.key === "ArrowLeft") document.getElementById("prev").click(); if (e.key === "ArrowRight" && mode === "learn") set(step + 1); };
   render();
 }
 
@@ -259,10 +299,13 @@ function winSvg(moves, mine) {
 
 // Game view: one screen, no page scrolling. Board on top, then a thin win-chance strip, a row of
 // key-moment chips, the coach panel (the only part that scrolls, if ever) and the nav buttons.
-async function showGame(id) {
+async function showGame(id, atPly) {
+  const token = S.token;
   app.innerHTML = `<p class="muted pad">Loading game…</p>`;
   let g;
-  try { g = await getJSON(`data/games/${id}.json`); } catch { app.innerHTML = `<p class="pad">Game not found. <a href="#/">Back</a></p>`; return; }
+  try { g = await load(`data/games/${id}.json`); } catch { if (alive(token)) app.innerHTML = `<p class="pad">Game not found. <a href="#/games">Back</a></p>`; return; }
+  const cards = await load("data/mistakes.json").catch(() => []);
+  if (!alive(token)) return;
   const mv = g.moves;
   const kms = g.key_moments;
   const [letter, cls] = RES[g.player_result] || ["?", "draw"];
@@ -270,7 +313,7 @@ async function showGame(id) {
   app.innerHTML = `
     <div class="gv">
       <div class="gv-top">
-        <a href="#/" class="back" aria-label="All games">‹</a>
+        <a href="#/games" class="back" aria-label="All games">‹</a>
         <div class="res ${cls} sm">${letter}</div>
         <div class="gv-title"><b>vs ${esc(g.opponent)}${g.opponent_elo ? ` (${g.opponent_elo})` : ""}</b>
           <span class="muted small">${fmtDate(g.date)} · ${esc(g.speed)}</span></div>
@@ -320,7 +363,8 @@ async function showGame(id) {
         <span class="muted small" style="margin-left:auto">${kmNodes.indexOf(km.ply - 1) + 1}/${kmNodes.length}</span></div>
       <p>❌ ${esc(km.what)}</p>
       ${km.better ? `<p>✅ ${esc(km.better.replace(/ Example line: .*$/, ""))}</p>` : ""}
-      ${km.better_story?.steps?.length ? `<button class="primary wide" data-open="better">▶ See why ${esc(km.best_san)} is better</button>` : ""}
+      <div class="row">${km.better_story?.steps?.length ? `<button class="primary" data-open="better">▶ Why ${esc(km.best_san)}?</button>` : ""}
+      ${cards.some((c) => c.id === `${id}-${km.ply}`) ? `<a class="btn" href="#/t/card/${id}-${km.ply}">🎯 Try it yourself</a>` : ""}</div>
       <p class="tip">💡 ${esc(km.tip)}</p>`;
   }
 
@@ -407,8 +451,7 @@ async function showGame(id) {
   document.getElementById("next").onclick = () => go(1);
   document.getElementById("last").onclick = () => jumpKm(1);
   chips.querySelectorAll(".chip").forEach((c) => (c.onclick = () => { line = null; k = kms[+c.dataset.km].ply - 1; render(); }));
-  keyHandler = (e) => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowUp") jumpKm(-1); if (e.key === "ArrowDown") jumpKm(1); };
-  document.addEventListener("keydown", keyHandler);
+  S.keyHandler = (e) => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowUp") jumpKm(-1); if (e.key === "ArrowDown") jumpKm(1); };
   const svg = app.querySelector(".graph");
   svg.addEventListener("pointerdown", (e) => {
     const r = svg.getBoundingClientRect();
@@ -416,9 +459,15 @@ async function showGame(id) {
   });
   // Open at the biggest mistake if there is one.
   const worst = kms.slice().sort((a, b) => b.drop - a.drop)[0];
-  k = worst ? worst.ply - 1 : 0;
+  k = atPly && atPly <= mv.length ? atPly - 1 : worst ? worst.ply - 1 : 0;
   render();
 }
 
 window.addEventListener("hashchange", route);
+document.addEventListener("keydown", (e) => S.keyHandler?.(e));
+// Coming back to an open tab after a game: fetch the latest reviews (only on list pages, never mid-exercise).
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || Date.now() - loadedAt < 5 * 60000 || document.body.classList.contains("gamemode")) return;
+  S.index = null; clearCache(); route();
+});
 route();
