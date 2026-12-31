@@ -148,8 +148,9 @@ async function showGame(id) {
     <div class="boardwrap"><div id="board"></div></div>
     <div class="movecap" id="cap"></div>
     <div class="nav">
-      <button id="first">⏮</button><button id="prev">◀</button><button id="next">▶</button><button id="last">⏭</button>
+      <button id="first" aria-label="Previous key moment">⏮</button><button id="prev" aria-label="Previous move">◀</button><button id="next" aria-label="Next move">▶</button><button id="last" aria-label="Next key moment">⏭</button>
     </div>
+    <div class="small muted" id="kmlabel" style="text-align:center;margin-top:-4px"></div>
     <div class="nav" id="linebar" hidden><button id="exitline" class="primary">Back to the game</button></div>
     <div class="card" style="padding:10px">${winSvg(mv, g.my_color)}</div>
     <h2 class="pad" style="margin:0;padding-bottom:0">Key moments (${kms.length})</h2>
@@ -175,7 +176,7 @@ async function showGame(id) {
   let line = null; // { km, step, fens: [], sans: [], ucis: [] }
 
   const toSq = (u) => (u ? [u.slice(0, 2), u.slice(2, 4)] : undefined);
-  function render() {
+  let render = function () {
     document.querySelectorAll(".moment.active").forEach((e) => e.classList.remove("active"));
     if (line) {
       const fen = line.fens[line.step];
@@ -202,13 +203,31 @@ async function showGame(id) {
     cap.innerHTML = text;
     if (cursor) { const X = (k / Math.max(mv.length - 1, 1)) * 600; cursor.setAttribute("x1", X); cursor.setAttribute("x2", X); }
   }
+  const renderMoves = render;
+  render = () => {
+    renderMoves();
+    const at = line ? line.km.ply - 1 : k;
+    const i = kmNodes.indexOf(at);
+    document.getElementById("first").disabled = !kmNodes.some((n) => n < at) && !line;
+    document.getElementById("last").disabled = !kmNodes.some((n) => n > at);
+    document.getElementById("kmlabel").textContent = !kmNodes.length ? "" :
+      i >= 0 ? `Key moment ${i + 1} of ${kmNodes.length} · ⏮ ⏭ jump between them` : "⏮ ⏭ jump to key moments";
+  };
   const go = (n) => { if (line) { line.step = Math.max(0, Math.min(line.fens.length - 1, n === "first" ? 0 : n === "last" ? line.fens.length - 1 : line.step + n)); } else { k = Math.max(0, Math.min(mv.length - 1, n === "first" ? 0 : n === "last" ? mv.length - 1 : k + n)); } render(); };
-  document.getElementById("first").onclick = () => go("first");
+  // ⏮ / ⏭ jump straight between key moments (◀ / ▶ still step one move at a time).
+  const kmNodes = kms.map((x) => x.ply - 1).sort((a, b) => a - b);
+  const jumpKm = (dir) => {
+    if (line) { k = line.km.ply - 1; line = null; }
+    const target = dir < 0 ? kmNodes.filter((n) => n < k).pop() : kmNodes.find((n) => n > k);
+    if (target !== undefined) k = target;
+    render();
+  };
+  document.getElementById("first").onclick = () => jumpKm(-1);
   document.getElementById("prev").onclick = () => go(-1);
   document.getElementById("next").onclick = () => go(1);
-  document.getElementById("last").onclick = () => go("last");
+  document.getElementById("last").onclick = () => jumpKm(1);
   document.getElementById("exitline").onclick = () => { const p = line.km.ply - 1; line = null; k = p; render(); };
-  keyHandler = (e) => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); };
+  keyHandler = (e) => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowUp") jumpKm(-1); if (e.key === "ArrowDown") jumpKm(1); };
   document.addEventListener("keydown", keyHandler);
   const svg = app.querySelector(".graph");
   svg.addEventListener("pointerdown", (e) => {
