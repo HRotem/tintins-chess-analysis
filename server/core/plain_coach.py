@@ -365,7 +365,7 @@ def compare_lines(best_san: str, played_san: str, better: dict, played: dict,
 
     The verdict comes from the engine's winning chances (it weighs the whole position: activity,
     king safety, threats). Material from the narrated lines is only used as the reason when it
-    agrees; when the better move gives material up for now, say so honestly.
+    agrees. Otherwise say that material doesn't explain it; never invent a positional reason.
     """
     b, p = _outcome_phrase(better), _outcome_phrase(played)
     chances = ""
@@ -375,17 +375,17 @@ def compare_lines(best_san: str, played_san: str, better: dict, played: dict,
     if mate_b or better["material"] > played["material"]:
         return f"With {best_san} you end up {b}; after {played_san} you end up {p}.{chances}"
     if better["material"] < played["material"]:
-        return (f"{best_san} gives up material for now (you end up {b}), but your pieces get much more "
-                f"active and the engine expects you to get it back or win more later. After "
-                f"{played_san} you keep material ({p}), but your position is worse.{chances}")
-    return (f"Material ends up the same either way, but {best_san} leaves your pieces better placed and "
-            f"your opponent with fewer good moves than after {played_san}.{chances}")
+        return (f"Counting pieces doesn't explain this one: the {best_san} line ends with you {b}, the "
+                f"{played_san} line with you {p}. Stockfish still prefers {best_san} because it judges the "
+                f"whole position, not only the pieces taken in these few moves.{chances}")
+    return (f"Both lines end with the same material, so the difference is in the position, not in pieces "
+            f"won. Stockfish prefers {best_san} to {played_san}.{chances}")
 
 
 def soften_summary(story: dict, other: dict) -> dict:
-    """For the better line: don't end on a scary 'you lose a pawn' when it's a deliberate sacrifice."""
+    """For the better line: don't end on a bare 'you lose a pawn' that seems to contradict the verdict."""
     if story["material"] < 0 and story["material"] < other["material"]:
         story = dict(story)
-        story["summary"] = (f"For now you're {_material_words(-story['material'])} down on purpose — "
-                            "the engine still rates this position higher (see below).")
+        story["summary"] = (f"For now you're {_material_words(-story['material'])} down in this line, "
+                            "but Stockfish still prefers it (see below).")
     return story

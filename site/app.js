@@ -134,7 +134,7 @@ async function showOpeningCards() {
       <div class="mini" data-fen="${esc(fenAfter(gd.lines[0].moves.map((m) => m[0])))}" data-orient="${gd.color}"></div>
       <div class="otext"><b>${esc(gd.title)}</b><div class="small muted">${esc(gd.subtitle)}</div>
         <div class="small">${st.games ? `${st.games} game${st.games > 1 ? "s" : ""} · ${r.win || 0}W ${r.loss || 0}L${r.draw ? ` ${r.draw}D` : ""} · ${st.avg_accuracy ?? "–"}%` : `<span class="muted">Not played recently</span>`}</div>
-        ${dev ? `<div class="small c-mistake">⚠ ${dev.count}× you played ${esc(dev.move)}${esc(dev.played)} — plan: ${esc(dev.move)}${esc(dev.plan)}</div>` : ""}</div></a>`;
+        ${dev ? `<div class="small muted">↪ ${dev.count}× you played ${esc(dev.move)}${esc(dev.played)} — plan: ${esc(dev.move)}${esc(dev.plan)}</div>` : ""}</div></a>`;
   }).join("");
   box.querySelectorAll(".mini").forEach((el) => Chessground(el, { fen: el.dataset.fen, orientation: el.dataset.orient, viewOnly: true, coordinates: false, drawable: { visible: false } }));
 }
@@ -200,7 +200,7 @@ async function showGuide(id) {
         const devs = (st.deviations || []).map((d) => `<li><a href="#/g/${d.game_id}">${d.count}× ${esc(d.move)}${esc(d.played)}</a> — the plan is <b>${esc(d.move)}${esc(d.plan)}</b></li>`).join("");
         body = `<p>${esc(gd.intro)}</p>
           ${st.games ? `<p class="small muted">In your recent games: ${st.games} game${st.games > 1 ? "s" : ""}, ${st.avg_accuracy ?? "–"}% accuracy.</p>` : ""}
-          ${devs ? `<p class="small" style="margin-bottom:2px"><b>Where you left the plan:</b></p><ul class="small devs">${devs}</ul>` : ""}
+          ${devs ? `<p class="small" style="margin-bottom:2px"><b>Where you left the plan</b> (not always a mistake):</p><ul class="small devs">${devs}</ul>` : ""}
           <p class="muted small">Tap ▶ to step through <b>${esc(gd.lines[li].name)}</b>. The blue arrow shows the next move.</p>`;
       } else {
         body = prevNote + (done ? `<p class="why">✓ End of this line — now try <b>🎯 Practice</b> to play it yourself, or pick another line above.</p>` : "");

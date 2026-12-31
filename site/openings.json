@@ -125,7 +125,7 @@
     },
     {
      "id": "bc5-trap",
-     "name": "If 2...Bc5 (trap!)",
+     "name": "If 2...Bc5",
      "moves": [
       [
        "e4",
@@ -141,35 +141,77 @@
       ],
       [
        "Bc5",
-       "Black skips ...Nc6, so e5 is unprotected. Tempting to take it — but careful!"
+       "Black forgets to defend e5."
       ],
       [
-       "Bc4",
-       "Just play your normal Italian move. Don't take on e5: after 3.Nxe5? Qh4! Black hits f2 and e4, and 4.g3?? Qxe4+ wins your rook on h1. You lost two games to exactly this."
+       "Nxe5",
+       "Take the free pawn — this is the best move, and you found it in two games."
+      ],
+      [
+       "Qh4",
+       "The tricky reply: the queen attacks f2 and e4, threatening checkmate on f2."
+      ],
+      [
+       "d4",
+       "The key move! It blocks the bishop's path to f2 and attacks it. In both games you played 4.g3?? here, and 4...Qxe4+ attacked your king and your h1 rook together."
+      ],
+      [
+       "Qxe4+",
+       "Black takes a pawn with check."
+      ],
+      [
+       "Be3",
+       "Block the check with a developing move. Your d4 pawn still attacks the bishop."
+      ],
+      [
+       "Be7",
+       "Black saves the bishop."
+      ],
+      [
+       "Nc3",
+       "Develop and attack the queen. Stockfish clearly prefers White here."
+      ]
+     ]
+    },
+    {
+     "id": "bc5-nc6",
+     "name": "2...Bc5 3.Nxe5 Nc6",
+     "moves": [
+      [
+       "e4",
+       "Take the center. This also opens lines for your queen and your light-squared bishop."
+      ],
+      [
+       "e5",
+       "Black claims the center too."
+      ],
+      [
+       "Nf3",
+       "Develop a knight and attack the e5 pawn right away."
+      ],
+      [
+       "Bc5",
+       "Black forgets to defend e5."
+      ],
+      [
+       "Nxe5",
+       "Take the free pawn."
       ],
       [
        "Nc6",
-       "Black now defends e5."
+       "Black attacks your knight."
+      ],
+      [
+       "Nxc6",
+       "Trade knights: you keep the extra pawn."
+      ],
+      [
+       "dxc6",
+       "Black takes back."
       ],
       [
        "c3",
-       "Prepare d3/d4."
-      ],
-      [
-       "Nf6",
-       "Black attacks e4."
-      ],
-      [
-       "d3",
-       "Protect e4."
-      ],
-      [
-       "d6",
-       "Black protects e5."
-      ],
-      [
-       "O-O",
-       "Castle — the same good setup as the main line."
+       "Prepare d4, which will also attack the bishop."
       ]
      ]
     },
@@ -359,8 +401,24 @@
        "Black gives the queen a safe retreat."
       ],
       [
-       "O-O",
-       "Castle — you are better developed: a typical good Scandinavian for White."
+       "Nd5",
+       "A hidden attack! Moving the knight opens your d2 bishop's line to the queen on a5. If Black plays ...cxd5, Bxa5 wins the queen."
+      ],
+      [
+       "Qd8",
+       "The queen has to run home."
+      ],
+      [
+       "Nxf6+",
+       "Trade knights with check."
+      ],
+      [
+       "Qxf6",
+       "Black takes back."
+      ],
+      [
+       "Qe2",
+       "Connect your pieces and get ready to castle."
       ]
      ]
     },
@@ -1064,7 +1122,7 @@
    "prefix": [
     "e4"
    ],
-   "intro": "Answer 1.e4 with 1...e5, defend it with ...Nc6, then ...Bc5 or ...Nf6, ...d6 and castle. Beware early queen attacks on f7 — they cost you several games.",
+   "intro": "Answer 1.e4 with 1...e5, defend it with ...Nc6, then ...Bc5 or ...Nf6, ...d6 and castle. Beware early queen attacks on f7 — they keep showing up in your games.",
    "lines": [
     {
      "id": "italian",
@@ -1239,8 +1297,8 @@
        "White protects e4."
       ],
       [
-       "Bg4",
-       "Develop with tempo: you attack the queen."
+       "Nd4",
+       "Jump into the center: your knight attacks the queen on f3 and the pawn on c2."
       ]
      ]
     },
