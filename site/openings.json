@@ -1,0 +1,1642 @@
+{
+ "guides": [
+  {
+   "id": "white-e5",
+   "title": "Italian Game",
+   "subtitle": "You as White vs 1...e5",
+   "color": "white",
+   "prefix": [
+    "e4",
+    "e5"
+   ],
+   "intro": "Your plan against 1...e5: knight to f3, bishop to c4 aiming at f7, castle early, then c3 and d3. Simple, safe, and every piece gets a good square.",
+   "lines": [
+    {
+     "id": "main",
+     "name": "Main line",
+     "moves": [
+      [
+       "e4",
+       "Take the center. This also opens lines for your queen and your light-squared bishop."
+      ],
+      [
+       "e5",
+       "Black claims the center too."
+      ],
+      [
+       "Nf3",
+       "Develop a knight and attack the e5 pawn right away."
+      ],
+      [
+       "Nc6",
+       "Black defends e5 with a knight — a good move."
+      ],
+      [
+       "Bc4",
+       "The Italian bishop: it aims at f7, the weakest square near Black's king. Don't put it on d3 — there it blocks your d-pawn."
+      ],
+      [
+       "Bc5",
+       "Black mirrors you: that bishop aims at your f2."
+      ],
+      [
+       "c3",
+       "Prepares d3 or d4 to build your center."
+      ],
+      [
+       "Nf6",
+       "Black develops and attacks your e4 pawn."
+      ],
+      [
+       "d3",
+       "Calmly protect e4. Now your c1 bishop can come out too."
+      ],
+      [
+       "d6",
+       "Black protects e5 the same way."
+      ],
+      [
+       "O-O",
+       "Castle! Your king is safe and your rook joins the game."
+      ],
+      [
+       "O-O",
+       "Black castles too."
+      ],
+      [
+       "Re1",
+       "Rook to the middle, behind your e-pawn. Your opening is done: next come moves like h3, Nbd2 and Bb3."
+      ]
+     ]
+    },
+    {
+     "id": "two-knights",
+     "name": "If 3...Nf6",
+     "moves": [
+      [
+       "e4",
+       "Take the center. This also opens lines for your queen and your light-squared bishop."
+      ],
+      [
+       "e5",
+       "Black claims the center too."
+      ],
+      [
+       "Nf3",
+       "Develop a knight and attack the e5 pawn right away."
+      ],
+      [
+       "Nc6",
+       "Black defends e5."
+      ],
+      [
+       "Bc4",
+       "Bishop to c4, aiming at f7."
+      ],
+      [
+       "Nf6",
+       "The Two Knights: Black attacks e4 instead of playing ...Bc5."
+      ],
+      [
+       "d3",
+       "Just protect e4. (Ng5 is a famous attack, but d3 is simpler and safe.)"
+      ],
+      [
+       "Bc5",
+       "Black develops the bishop."
+      ],
+      [
+       "c3",
+       "Same plan as the main line: prepare your center."
+      ],
+      [
+       "d6",
+       "Black protects e5."
+      ],
+      [
+       "O-O",
+       "Castle. If Black now plays ...Ng4 to attack f2, answer h3 to kick the knight away."
+      ],
+      [
+       "O-O",
+       "Black castles."
+      ]
+     ]
+    },
+    {
+     "id": "bc5-trap",
+     "name": "If 2...Bc5 (trap!)",
+     "moves": [
+      [
+       "e4",
+       "Take the center. This also opens lines for your queen and your light-squared bishop."
+      ],
+      [
+       "e5",
+       "Black claims the center too."
+      ],
+      [
+       "Nf3",
+       "Develop a knight and attack the e5 pawn right away."
+      ],
+      [
+       "Bc5",
+       "Black skips ...Nc6, so e5 is unprotected. Tempting to take it — but careful!"
+      ],
+      [
+       "Bc4",
+       "Just play your normal Italian move. Don't take on e5: after 3.Nxe5? Qh4! Black hits f2 and e4, and 4.g3?? Qxe4+ wins your rook on h1. You lost two games to exactly this."
+      ],
+      [
+       "Nc6",
+       "Black now defends e5."
+      ],
+      [
+       "c3",
+       "Prepare d3/d4."
+      ],
+      [
+       "Nf6",
+       "Black attacks e4."
+      ],
+      [
+       "d3",
+       "Protect e4."
+      ],
+      [
+       "d6",
+       "Black protects e5."
+      ],
+      [
+       "O-O",
+       "Castle — the same good setup as the main line."
+      ]
+     ]
+    },
+    {
+     "id": "philidor",
+     "name": "If 2...d6",
+     "moves": [
+      [
+       "e4",
+       "Take the center. This also opens lines for your queen and your light-squared bishop."
+      ],
+      [
+       "e5",
+       "Black claims the center too."
+      ],
+      [
+       "Nf3",
+       "Develop a knight and attack the e5 pawn right away."
+      ],
+      [
+       "d6",
+       "Philidor: Black defends e5 with a pawn. Solid, but it blocks Black's dark bishop."
+      ],
+      [
+       "d4",
+       "Strike the center while Black is passive."
+      ],
+      [
+       "exd4",
+       "Black takes."
+      ],
+      [
+       "Nxd4",
+       "Take back with the knight — it stands great in the center."
+      ],
+      [
+       "Nf6",
+       "Black develops and attacks e4."
+      ],
+      [
+       "Nc3",
+       "Protect e4 with a developing move."
+      ],
+      [
+       "Be7",
+       "Black develops."
+      ],
+      [
+       "Bc4",
+       "Bishop to its favourite square, aiming at f7."
+      ],
+      [
+       "O-O",
+       "Black castles."
+      ],
+      [
+       "O-O",
+       "You castle: an ideal, active setup."
+      ]
+     ]
+    },
+    {
+     "id": "petrov",
+     "name": "If 2...Nf6",
+     "moves": [
+      [
+       "e4",
+       "Take the center. This also opens lines for your queen and your light-squared bishop."
+      ],
+      [
+       "e5",
+       "Black claims the center too."
+      ],
+      [
+       "Nf3",
+       "Develop a knight and attack the e5 pawn right away."
+      ],
+      [
+       "Nf6",
+       "Petrov: Black counterattacks e4 instead of defending e5."
+      ],
+      [
+       "Nc3",
+       "Defend e4 with a developing move. Simple and safe."
+      ],
+      [
+       "Nc6",
+       "Now it's a Four Knights game."
+      ],
+      [
+       "Bc4",
+       "Bishop to c4."
+      ],
+      [
+       "Bc5",
+       "Black mirrors."
+      ],
+      [
+       "d3",
+       "Protect e4 so the knight on c3 is free to move."
+      ],
+      [
+       "d6",
+       "Black protects e5."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ],
+      [
+       "O-O",
+       "Black castles. Equal, but you know the plans: h3, Bg5 or Be3, Re1."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "white-d5",
+   "title": "vs the Scandinavian",
+   "subtitle": "You as White vs 1...d5",
+   "color": "white",
+   "prefix": [
+    "e4",
+    "d5"
+   ],
+   "intro": "Black attacks e4 at once. Take the pawn, then use Nc3 to chase Black's queen while you develop. You get easy development and a nice center with d4.",
+   "lines": [
+    {
+     "id": "main",
+     "name": "Main: 3...Qa5",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "d5",
+       "The Scandinavian: Black attacks your pawn right away."
+      ],
+      [
+       "exd5",
+       "Take it! Now Black has to spend a move winning it back."
+      ],
+      [
+       "Qxd5",
+       "Black takes back with the queen."
+      ],
+      [
+       "Nc3",
+       "Develop AND attack the queen — Black loses time moving her again."
+      ],
+      [
+       "Qa5",
+       "The most common square for the queen."
+      ],
+      [
+       "d4",
+       "Grab the center."
+      ],
+      [
+       "Nf6",
+       "Black develops."
+      ],
+      [
+       "Nf3",
+       "Develop."
+      ],
+      [
+       "Bf5",
+       "Black brings the bishop out before closing it in with ...e6."
+      ],
+      [
+       "Bc4",
+       "Bishop to an active square."
+      ],
+      [
+       "e6",
+       "Black opens the dark bishop."
+      ],
+      [
+       "Bd2",
+       "Develop, and stop tricks: on d2 the bishop blocks a ...Bb4 pin and lines up against the queen on a5."
+      ],
+      [
+       "c6",
+       "Black gives the queen a safe retreat."
+      ],
+      [
+       "O-O",
+       "Castle — you are better developed: a typical good Scandinavian for White."
+      ]
+     ]
+    },
+    {
+     "id": "qd8",
+     "name": "If 3...Qd8",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "d5",
+       "The Scandinavian: Black attacks your pawn right away."
+      ],
+      [
+       "exd5",
+       "Take it! Now Black has to spend a move winning it back."
+      ],
+      [
+       "Qxd5",
+       "Black takes back with the queen."
+      ],
+      [
+       "Nc3",
+       "Attack the queen with tempo."
+      ],
+      [
+       "Qd8",
+       "The queen goes all the way home."
+      ],
+      [
+       "d4",
+       "Take the center — you are two moves ahead in development."
+      ],
+      [
+       "Nf6",
+       "Black develops."
+      ],
+      [
+       "Nf3",
+       "Develop."
+      ],
+      [
+       "g6",
+       "Black prepares ...Bg7."
+      ],
+      [
+       "Bc4",
+       "Active bishop."
+      ],
+      [
+       "Bg7",
+       "Black's bishop on the long diagonal."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ],
+      [
+       "O-O",
+       "Black castles."
+      ],
+      [
+       "Re1",
+       "Rook to the open e-file. You have more space and easy play."
+      ]
+     ]
+    },
+    {
+     "id": "qd6",
+     "name": "If 3...Qd6",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "d5",
+       "The Scandinavian: Black attacks your pawn right away."
+      ],
+      [
+       "exd5",
+       "Take it! Now Black has to spend a move winning it back."
+      ],
+      [
+       "Qxd5",
+       "Black takes back with the queen."
+      ],
+      [
+       "Nc3",
+       "Attack the queen with tempo."
+      ],
+      [
+       "Qd6",
+       "Queen to d6. Watch for Nb5 ideas: hitting the queen and c7 at once."
+      ],
+      [
+       "d4",
+       "Take the center."
+      ],
+      [
+       "Nf6",
+       "Black develops."
+      ],
+      [
+       "Nf3",
+       "Develop."
+      ],
+      [
+       "c6",
+       "Black stops Nb5."
+      ],
+      [
+       "Bc4",
+       "Active bishop."
+      ],
+      [
+       "Bf5",
+       "Black develops."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ],
+      [
+       "e6",
+       "Black opens the dark bishop."
+      ],
+      [
+       "Re1",
+       "Rook to the e-file — a comfortable position."
+      ]
+     ]
+    },
+    {
+     "id": "nf6",
+     "name": "If 2...Nf6",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "d5",
+       "The Scandinavian: Black attacks your pawn right away."
+      ],
+      [
+       "exd5",
+       "Take it! Now Black has to spend a move winning it back."
+      ],
+      [
+       "Nf6",
+       "Black will take back on d5 with the knight instead of the queen."
+      ],
+      [
+       "d4",
+       "Take the center."
+      ],
+      [
+       "Nxd5",
+       "Black wins the pawn back."
+      ],
+      [
+       "Nf3",
+       "Develop."
+      ],
+      [
+       "Bg4",
+       "Black pins your knight."
+      ],
+      [
+       "Be2",
+       "Break the pin and get ready to castle."
+      ],
+      [
+       "e6",
+       "Black develops."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ],
+      [
+       "Be7",
+       "Black develops."
+      ],
+      [
+       "c4",
+       "Kick the knight away from the center."
+      ],
+      [
+       "Nb6",
+       "The knight retreats."
+      ],
+      [
+       "Nc3",
+       "Develop — you have a strong center."
+      ]
+     ]
+    },
+    {
+     "id": "e6",
+     "name": "If 2...e6?!",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "d5",
+       "The Scandinavian: Black attacks your pawn right away."
+      ],
+      [
+       "exd5",
+       "Take it! Now Black has to spend a move winning it back."
+      ],
+      [
+       "e6",
+       "Black offers a pawn to get quick development."
+      ],
+      [
+       "dxe6",
+       "Take it — simple. (Don't play Qe2: the queen blocks your own bishop.)"
+      ],
+      [
+       "Bxe6",
+       "Black takes back."
+      ],
+      [
+       "Nf3",
+       "Develop."
+      ],
+      [
+       "Nf6",
+       "Black develops."
+      ],
+      [
+       "d4",
+       "Take the center."
+      ],
+      [
+       "Bd6",
+       "Black develops."
+      ],
+      [
+       "Bd3",
+       "Develop."
+      ],
+      [
+       "O-O",
+       "Black castles."
+      ],
+      [
+       "O-O",
+       "Castle. You're simply a pawn up."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "white-other",
+   "title": "Other replies to 1.e4",
+   "subtitle": "You as White",
+   "color": "white",
+   "prefix": [
+    "e4"
+   ],
+   "intro": "When Black doesn't answer 1...e5 or 1...d5, use the same ideas: pawns on e4 and d4, knights out, bishop to c4 or d3, castle.",
+   "lines": [
+    {
+     "id": "sicilian",
+     "name": "vs 1...c5",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "c5",
+       "The Sicilian: Black fights for d4 from the side."
+      ],
+      [
+       "c3",
+       "The Alapin: prepare d4 so you get two center pawns."
+      ],
+      [
+       "d5",
+       "Black hits e4."
+      ],
+      [
+       "exd5",
+       "Take."
+      ],
+      [
+       "Qxd5",
+       "Black takes back with the queen."
+      ],
+      [
+       "d4",
+       "Build your center."
+      ],
+      [
+       "Nf6",
+       "Black develops."
+      ],
+      [
+       "Nf3",
+       "Develop."
+      ],
+      [
+       "e6",
+       "Black opens the dark bishop."
+      ],
+      [
+       "Be3",
+       "Develop and protect d4."
+      ],
+      [
+       "cxd4",
+       "Black trades a pawn."
+      ],
+      [
+       "cxd4",
+       "Take back — your d4 pawn is strong."
+      ],
+      [
+       "Nc6",
+       "Black attacks d4."
+      ],
+      [
+       "Nc3",
+       "Develop and hit the queen."
+      ],
+      [
+       "Qd6",
+       "The queen steps back."
+      ],
+      [
+       "Bd3",
+       "Develop, then castle."
+      ]
+     ]
+    },
+    {
+     "id": "sicilian-nf6",
+     "name": "vs 1...c5 2.c3 Nf6",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "c5",
+       "The Sicilian."
+      ],
+      [
+       "c3",
+       "Prepare d4."
+      ],
+      [
+       "Nf6",
+       "Black attacks e4."
+      ],
+      [
+       "e5",
+       "Push past with tempo: the knight must move."
+      ],
+      [
+       "Nd5",
+       "Knight to the center."
+      ],
+      [
+       "d4",
+       "Build your center."
+      ],
+      [
+       "cxd4",
+       "Black trades."
+      ],
+      [
+       "Nf3",
+       "Develop first; you can take back on d4 next."
+      ],
+      [
+       "Nc6",
+       "Black develops."
+      ],
+      [
+       "cxd4",
+       "Take back: a big center."
+      ],
+      [
+       "d6",
+       "Black attacks your e5 pawn."
+      ],
+      [
+       "Bc4",
+       "Develop and hit the knight on d5."
+      ]
+     ]
+    },
+    {
+     "id": "alekhine",
+     "name": "vs 1...Nf6",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "Nf6",
+       "Alekhine: Black attacks e4 with a knight."
+      ],
+      [
+       "e5",
+       "Kick the knight. (Not 2.f3 like in your game: it weakens your king and steals f3 from your knight.)"
+      ],
+      [
+       "Nd5",
+       "The knight hops to the center."
+      ],
+      [
+       "d4",
+       "Build your center."
+      ],
+      [
+       "d6",
+       "Black attacks e5."
+      ],
+      [
+       "Nf3",
+       "Develop and protect e5."
+      ],
+      [
+       "Bg4",
+       "Black pins your knight."
+      ],
+      [
+       "Be2",
+       "Break the pin."
+      ],
+      [
+       "e6",
+       "Black develops."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ],
+      [
+       "Be7",
+       "Black develops."
+      ],
+      [
+       "c4",
+       "Kick the knight again."
+      ],
+      [
+       "Nb6",
+       "It retreats. You have lots of space."
+      ]
+     ]
+    },
+    {
+     "id": "nc6",
+     "name": "vs 1...Nc6",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "Nc6",
+       "Black develops a knight first."
+      ],
+      [
+       "Nf3",
+       "Develop. If Black plays ...e5 you are in your Italian."
+      ],
+      [
+       "d6",
+       "Black prefers a pawn on d6."
+      ],
+      [
+       "d4",
+       "Take the whole center."
+      ],
+      [
+       "Nf6",
+       "Black attacks e4."
+      ],
+      [
+       "Nc3",
+       "Protect e4."
+      ],
+      [
+       "Bg4",
+       "Black pins the knight."
+      ],
+      [
+       "Be2",
+       "Break the pin."
+      ],
+      [
+       "e6",
+       "Black develops."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ],
+      [
+       "Be7",
+       "Black develops."
+      ]
+     ]
+    },
+    {
+     "id": "pirc",
+     "name": "vs 1...d6 / 1...g6",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "d6",
+       "Black plans ...Nf6 and ...g6."
+      ],
+      [
+       "d4",
+       "Take the whole center."
+      ],
+      [
+       "Nf6",
+       "Black attacks e4."
+      ],
+      [
+       "Nc3",
+       "Protect e4."
+      ],
+      [
+       "g6",
+       "Black prepares ...Bg7."
+      ],
+      [
+       "Nf3",
+       "Develop."
+      ],
+      [
+       "Bg7",
+       "Black's bishop on the long diagonal."
+      ],
+      [
+       "Be2",
+       "Develop."
+      ],
+      [
+       "O-O",
+       "Black castles."
+      ],
+      [
+       "O-O",
+       "Castle. You have more space."
+      ]
+     ]
+    },
+    {
+     "id": "french",
+     "name": "vs 1...e6",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "e6",
+       "The French: Black prepares ...d5."
+      ],
+      [
+       "d4",
+       "Take the center."
+      ],
+      [
+       "d5",
+       "Black attacks e4."
+      ],
+      [
+       "Nc3",
+       "Protect e4."
+      ],
+      [
+       "Nf6",
+       "Black attacks e4 again."
+      ],
+      [
+       "e5",
+       "Push with tempo: the knight must move."
+      ],
+      [
+       "Nfd7",
+       "The knight retreats."
+      ],
+      [
+       "f4",
+       "Support your e5 pawn."
+      ],
+      [
+       "c5",
+       "Black attacks your center."
+      ],
+      [
+       "Nf3",
+       "Develop and protect d4."
+      ],
+      [
+       "Nc6",
+       "Black attacks d4 again."
+      ],
+      [
+       "Be3",
+       "Protect d4 one more time."
+      ]
+     ]
+    },
+    {
+     "id": "caro",
+     "name": "vs 1...c6",
+     "moves": [
+      [
+       "e4",
+       "Take the center."
+      ],
+      [
+       "c6",
+       "The Caro-Kann: Black prepares ...d5."
+      ],
+      [
+       "d4",
+       "Take the center."
+      ],
+      [
+       "d5",
+       "Black attacks e4."
+      ],
+      [
+       "Nc3",
+       "Protect e4."
+      ],
+      [
+       "dxe4",
+       "Black takes."
+      ],
+      [
+       "Nxe4",
+       "Take back."
+      ],
+      [
+       "Bf5",
+       "Black hits your knight."
+      ],
+      [
+       "Ng3",
+       "Move it with tempo on the bishop."
+      ],
+      [
+       "Bg6",
+       "The bishop steps back."
+      ],
+      [
+       "Nf3",
+       "Develop."
+      ],
+      [
+       "Nd7",
+       "Black develops."
+      ],
+      [
+       "Bd3",
+       "Offer a trade of bishops."
+      ],
+      [
+       "Bxd3",
+       "Black trades."
+      ],
+      [
+       "Qxd3",
+       "Take back — easy development."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "black-e4",
+   "title": "1...e5 as Black",
+   "subtitle": "You as Black vs 1.e4",
+   "color": "black",
+   "prefix": [
+    "e4"
+   ],
+   "intro": "Answer 1.e4 with 1...e5, defend it with ...Nc6, then ...Bc5 or ...Nf6, ...d6 and castle. Beware early queen attacks on f7 — they cost you several games.",
+   "lines": [
+    {
+     "id": "italian",
+     "name": "vs 2.Nf3 & 3.Bc4",
+     "moves": [
+      [
+       "e4",
+       "White takes the center."
+      ],
+      [
+       "e5",
+       "You take your share of the center."
+      ],
+      [
+       "Nf3",
+       "White attacks e5."
+      ],
+      [
+       "Nc6",
+       "Defend e5 with a developing move. (2...Nf6 is OK too, but after 3.Nxe5 play 3...d6 first, not 3...Nxe4? 4.Qe2!)"
+      ],
+      [
+       "Bc4",
+       "White's bishop aims at f7."
+      ],
+      [
+       "Bc5",
+       "Mirror: your bishop aims at f2."
+      ],
+      [
+       "c3",
+       "White prepares d4."
+      ],
+      [
+       "Nf6",
+       "Develop and attack e4."
+      ],
+      [
+       "d3",
+       "White protects e4."
+      ],
+      [
+       "d6",
+       "Protect e5 and open your c8 bishop."
+      ],
+      [
+       "O-O",
+       "White castles."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ],
+      [
+       "Re1",
+       "White's rook to the e-file."
+      ],
+      [
+       "a6",
+       "Give your bishop a retreat on a7, so d4 or b4 can't trap or trade it."
+      ]
+     ]
+    },
+    {
+     "id": "qh5",
+     "name": "vs 2.Qh5",
+     "moves": [
+      [
+       "e4",
+       "White takes the center."
+      ],
+      [
+       "e5",
+       "You take your share of the center."
+      ],
+      [
+       "Qh5",
+       "White's queen attacks e5 AND f7 (the Scholar's mate idea)."
+      ],
+      [
+       "Nc6",
+       "Defend e5 first! NOT 2...g6?? — 3.Qxe5+ forks your king and rook on h8. That happened in two of your games."
+      ],
+      [
+       "Bc4",
+       "Now White threatens Qxf7# — checkmate!"
+      ],
+      [
+       "g6",
+       "Kick the queen. Now it's safe because e5 is protected."
+      ],
+      [
+       "Qf3",
+       "Again threatening Qxf7#."
+      ],
+      [
+       "Nf6",
+       "Block it: the knight stands between the queen and f7."
+      ],
+      [
+       "Ne2",
+       "White develops."
+      ],
+      [
+       "Bg7",
+       "Bishop on the long diagonal."
+      ],
+      [
+       "Nbc3",
+       "White develops."
+      ],
+      [
+       "d6",
+       "Protect e5 and open your c8 bishop."
+      ],
+      [
+       "d3",
+       "White protects e4."
+      ],
+      [
+       "O-O",
+       "Castle. White's queen wasted time — you're doing well."
+      ]
+     ]
+    },
+    {
+     "id": "qf3",
+     "name": "vs 2.Qf3",
+     "moves": [
+      [
+       "e4",
+       "White takes the center."
+      ],
+      [
+       "e5",
+       "You take your share of the center."
+      ],
+      [
+       "Qf3",
+       "Another early queen: the plan is Bc4 and Qxf7#."
+      ],
+      [
+       "Nc6",
+       "Develop. (In your game 2...Bc5 3.Bc4 Qg5?? allowed Qxf7+.)"
+      ],
+      [
+       "Bc4",
+       "Now Qxf7# is a real threat!"
+      ],
+      [
+       "Nf6",
+       "Block the f-file — f7 is safe now."
+      ],
+      [
+       "Ne2",
+       "White develops."
+      ],
+      [
+       "Bc5",
+       "Your bishop aims at f2."
+      ],
+      [
+       "Nbc3",
+       "White develops."
+      ],
+      [
+       "d6",
+       "Protect e5."
+      ],
+      [
+       "d3",
+       "White protects e4."
+      ],
+      [
+       "Bg4",
+       "Develop with tempo: you attack the queen."
+      ]
+     ]
+    },
+    {
+     "id": "center",
+     "name": "vs 2.d4",
+     "moves": [
+      [
+       "e4",
+       "White takes the center."
+      ],
+      [
+       "e5",
+       "You take your share of the center."
+      ],
+      [
+       "d4",
+       "White opens the center at once."
+      ],
+      [
+       "exd4",
+       "Take the pawn."
+      ],
+      [
+       "Qxd4",
+       "White takes back with the queen."
+      ],
+      [
+       "Nc6",
+       "Develop AND attack the queen — you gain time. (Better than 3...Qe7 from your game.)"
+      ],
+      [
+       "Qe3",
+       "The queen steps away."
+      ],
+      [
+       "Nf6",
+       "Develop and attack e4."
+      ],
+      [
+       "Nc3",
+       "White protects e4."
+      ],
+      [
+       "Bb4",
+       "Pin the knight that protects e4."
+      ],
+      [
+       "Bd2",
+       "White breaks the pin."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ],
+      [
+       "O-O-O",
+       "White castles long."
+      ],
+      [
+       "Re8",
+       "Rook to the e-file, attacking e4 again."
+      ]
+     ]
+    },
+    {
+     "id": "vienna",
+     "name": "vs 2.Nc3",
+     "moves": [
+      [
+       "e4",
+       "White takes the center."
+      ],
+      [
+       "e5",
+       "You take your share of the center."
+      ],
+      [
+       "Nc3",
+       "The Vienna: White protects e4 and eyes d5."
+      ],
+      [
+       "Nf6",
+       "Develop. (Avoid early queen moves like ...Qh4 — the queen just gets chased.)"
+      ],
+      [
+       "Bc4",
+       "White's bishop aims at f7."
+      ],
+      [
+       "Nc6",
+       "Develop and protect e5."
+      ],
+      [
+       "d3",
+       "White protects e4."
+      ],
+      [
+       "Bc5",
+       "Your bishop aims at f2."
+      ],
+      [
+       "Nf3",
+       "White develops."
+      ],
+      [
+       "d6",
+       "Protect e5."
+      ],
+      [
+       "O-O",
+       "White castles."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ]
+     ]
+    },
+    {
+     "id": "ruy",
+     "name": "vs 3.Bb5",
+     "moves": [
+      [
+       "e4",
+       "White takes the center."
+      ],
+      [
+       "e5",
+       "You take your share of the center."
+      ],
+      [
+       "Nf3",
+       "White attacks e5."
+      ],
+      [
+       "Nc6",
+       "Defend e5."
+      ],
+      [
+       "Bb5",
+       "The Ruy Lopez: White attacks the knight that defends e5."
+      ],
+      [
+       "a6",
+       "Ask the bishop what it wants. (If Bxc6 dxc6 Nxe5, ...Qd4 wins the pawn back.)"
+      ],
+      [
+       "Ba4",
+       "The bishop keeps the pressure."
+      ],
+      [
+       "Nf6",
+       "Develop and attack e4."
+      ],
+      [
+       "O-O",
+       "White castles."
+      ],
+      [
+       "Be7",
+       "Develop, ready to castle."
+      ],
+      [
+       "Re1",
+       "White protects e4."
+      ],
+      [
+       "b5",
+       "Kick the bishop away from your knight."
+      ],
+      [
+       "Bb3",
+       "The bishop retreats."
+      ],
+      [
+       "d6",
+       "Protect e5."
+      ],
+      [
+       "c3",
+       "White prepares d4."
+      ],
+      [
+       "O-O",
+       "Castle — a classic, solid position."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "black-d4",
+   "title": "1...d5 as Black",
+   "subtitle": "You as Black vs 1.d4",
+   "color": "black",
+   "prefix": [
+    "d4"
+   ],
+   "intro": "Answer 1.d4 with 1...d5, then ...Nf6, ...e6, ...Be7 or ...Bd6 and castle. A solid wall in the center — the same easy setup almost every game.",
+   "lines": [
+    {
+     "id": "qgd",
+     "name": "vs 2.c4",
+     "moves": [
+      [
+       "d4",
+       "White takes the center with the d-pawn."
+      ],
+      [
+       "d5",
+       "Stop e4 and take your share of the center. (In one game you played 1...Nc6 and White grabbed the center with 2.e4.)"
+      ],
+      [
+       "c4",
+       "The Queen's Gambit: White offers a pawn to pull your d-pawn away."
+      ],
+      [
+       "e6",
+       "Decline: keep your strong pawn on d5 and open your dark bishop."
+      ],
+      [
+       "Nc3",
+       "White adds pressure on d5."
+      ],
+      [
+       "Nf6",
+       "Defend d5 and develop."
+      ],
+      [
+       "Bg5",
+       "White pins your knight."
+      ],
+      [
+       "Be7",
+       "Unpin. Now your queen is safe."
+      ],
+      [
+       "e3",
+       "White develops."
+      ],
+      [
+       "O-O",
+       "Castle early."
+      ],
+      [
+       "Nf3",
+       "White develops."
+      ],
+      [
+       "Nbd7",
+       "Develop the other knight."
+      ],
+      [
+       "Rc1",
+       "White's rook to the c-file."
+      ],
+      [
+       "c6",
+       "Make d5 rock solid."
+      ]
+     ]
+    },
+    {
+     "id": "london",
+     "name": "vs 2.Bf4",
+     "moves": [
+      [
+       "d4",
+       "White takes the center with the d-pawn."
+      ],
+      [
+       "d5",
+       "Stop e4 and take your share of the center. (In one game you played 1...Nc6 and White grabbed the center with 2.e4.)"
+      ],
+      [
+       "Bf4",
+       "The London: White's bishop comes out early."
+      ],
+      [
+       "Nf6",
+       "Develop."
+      ],
+      [
+       "e3",
+       "White builds a solid center."
+      ],
+      [
+       "e6",
+       "Open your dark bishop."
+      ],
+      [
+       "Nf3",
+       "White develops."
+      ],
+      [
+       "Bd6",
+       "Challenge White's best bishop."
+      ],
+      [
+       "Bg3",
+       "White keeps the bishop."
+      ],
+      [
+       "O-O",
+       "Castle."
+      ],
+      [
+       "Bd3",
+       "White develops."
+      ],
+      [
+       "c5",
+       "Hit White's center from the side."
+      ],
+      [
+       "c3",
+       "White protects d4."
+      ],
+      [
+       "Nc6",
+       "Develop and add pressure on d4."
+      ],
+      [
+       "Nbd2",
+       "White develops."
+      ],
+      [
+       "b6",
+       "Prepare ...Bb7 — every piece is out."
+      ]
+     ]
+    },
+    {
+     "id": "nf3",
+     "name": "vs 2.Nf3",
+     "moves": [
+      [
+       "d4",
+       "White takes the center with the d-pawn."
+      ],
+      [
+       "d5",
+       "Stop e4 and take your share of the center. (In one game you played 1...Nc6 and White grabbed the center with 2.e4.)"
+      ],
+      [
+       "Nf3",
+       "White develops first."
+      ],
+      [
+       "Nf6",
+       "Develop."
+      ],
+      [
+       "e3",
+       "White opens the bishop."
+      ],
+      [
+       "e6",
+       "Open your dark bishop."
+      ],
+      [
+       "Bd3",
+       "White develops."
+      ],
+      [
+       "c5",
+       "Hit the center from the side."
+      ],
+      [
+       "c3",
+       "White protects d4."
+      ],
+      [
+       "Nc6",
+       "Develop."
+      ],
+      [
+       "O-O",
+       "White castles."
+      ],
+      [
+       "Bd6",
+       "Develop."
+      ],
+      [
+       "Nbd2",
+       "White develops."
+      ],
+      [
+       "O-O",
+       "Castle — an easy, solid game."
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

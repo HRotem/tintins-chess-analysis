@@ -123,3 +123,11 @@ body.gamemode main { padding: 0; max-width: none; }
   .gv-board, .gv .graph { width: min(calc(100dvh - 90px), 60vw); }
   .gv-right { border-left: 1px solid #333; max-width: 520px; }
 }
+
+/* Opening cards (home) */
+.ocard { display: flex; gap: 12px; align-items: center; text-decoration: none; padding: 8px 0; border-top: 1px solid #3a3835; }
+.ocard:first-child { border-top: 0; }
+.mini { width: 84px; height: 84px; flex: none; border-radius: 6px; overflow: hidden; }
+.otext { min-width: 0; }
+.devs { margin: 2px 0 6px; padding-left: 18px; }
+.devs a { color: var(--text); }

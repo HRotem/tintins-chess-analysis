@@ -25,7 +25,9 @@ async function route() {
   document.getElementById("who").textContent = index.user;
   document.getElementById("foot").textContent = `Updated ${new Date(index.generated_at).toLocaleString()} · analysis by Stockfish`;
   const m = location.hash.match(/^#\/g\/(\w+)/);
-  document.body.classList.toggle("gamemode", !!m);
+  const o = location.hash.match(/^#\/o\/([\w-]+)/);
+  document.body.classList.toggle("gamemode", !!(m || o));
+  if (o) return showGuide(o[1]);
   if (m) return showGame(m[1]);
   showHome();
   window.scrollTo(0, 0);
@@ -84,7 +86,6 @@ function showHome() {
   const mode = Object.keys(modeCount).sort((a, b) => modeCount[b] - modeCount[a])[0];
   const ratings = g.filter((x) => x.speed === mode).reverse().map((x) => x.player_elo);
   const focus = (c.focus || []).map((f) => `<li><b>${esc(f.label)}</b> <span class="muted small">(${f.count}× in last ${c.recent_games} games)</span><div class="tip">${esc(f.tip)}</div></li>`).join("");
-  const openings = (st.openings || []).slice(0, 5).map((o) => `<li>${esc(o.opening)} <span class="muted small">— ${o.games} game${o.games > 1 ? "s" : ""}, ${o.avg_accuracy ?? "–"}%</span></li>`).join("");
   app.innerHTML = `
     <div id="newgames"></div>
     <section class="card">
@@ -98,7 +99,7 @@ function showHome() {
     </section>
     ${focus ? `<section class="card focus"><h2>🎯 What to work on</h2><ul style="padding-left:18px;margin:0">${focus}</ul>
       ${st.weakest_phase ? `<p class="small muted" style="margin-bottom:0">Most points lost in the <b>${esc(st.weakest_phase)}</b>.</p>` : ""}</section>` : ""}
-    ${openings ? `<section class="card"><h2>Your openings</h2><ul style="padding-left:18px;margin:0">${openings}</ul></section>` : ""}
+    <section class="card"><h2>📖 Your openings</h2><p class="small muted" style="margin:0 0 6px">Tap one to learn the plan move by move, then practise it on the board.</p><div id="openings">Loading…</div></section>
     <h2 class="pad" style="margin:0;padding-bottom:0">Games</h2>
     ${g.map((x) => {
       const [letter, cls] = RES[x.player_result] || ["?", "draw"];
@@ -110,6 +111,134 @@ function showHome() {
         <div class="acc"><b>${x.accuracy ?? "–"}</b><div class="small muted">accuracy</div></div></a>`;
     }).join("")}`;
   checkNewGames();
+  showOpeningCards();
+}
+
+// ---------------------------------------------------------------- openings
+let guidesCache = null;
+const loadGuides = async () => (guidesCache ||= (await getJSON("openings.json")).guides);
+const fenAfter = (sans) => { const c = new Chess(); for (const x of sans) c.move(x); return c.fen(); };
+
+async function showOpeningCards() {
+  const box = document.getElementById("openings");
+  if (!box) return;
+  let guides;
+  try { guides = await loadGuides(); } catch { box.textContent = ""; return; }
+  const stats = Object.fromEntries((index.openings || []).map((o) => [o.id, o]));
+  const sorted = guides.slice().sort((a, b) => (stats[b.id]?.games || 0) - (stats[a.id]?.games || 0));
+  box.innerHTML = sorted.map((gd) => {
+    const st = stats[gd.id] || { games: 0, deviations: [] };
+    const r = st.results || {};
+    const dev = st.deviations?.[0];
+    return `<a class="ocard" href="#/o/${gd.id}">
+      <div class="mini" data-fen="${esc(fenAfter(gd.lines[0].moves.map((m) => m[0])))}" data-orient="${gd.color}"></div>
+      <div class="otext"><b>${esc(gd.title)}</b><div class="small muted">${esc(gd.subtitle)}</div>
+        <div class="small">${st.games ? `${st.games} game${st.games > 1 ? "s" : ""} · ${r.win || 0}W ${r.loss || 0}L${r.draw ? ` ${r.draw}D` : ""} · ${st.avg_accuracy ?? "–"}%` : `<span class="muted">Not played recently</span>`}</div>
+        ${dev ? `<div class="small c-mistake">⚠ ${dev.count}× you played ${esc(dev.move)}${esc(dev.played)} — plan: ${esc(dev.move)}${esc(dev.plan)}</div>` : ""}</div></a>`;
+  }).join("");
+  box.querySelectorAll(".mini").forEach((el) => Chessground(el, { fen: el.dataset.fen, orientation: el.dataset.orient, viewOnly: true, coordinates: false, drawable: { visible: false } }));
+}
+
+async function showGuide(id) {
+  app.innerHTML = `<p class="muted pad">Loading…</p>`;
+  const guides = await loadGuides().catch(() => []);
+  const gd = guides.find((x) => x.id === id);
+  if (!gd) { app.innerHTML = `<p class="pad">Guide not found. <a href="#/">Back</a></p>`; return; }
+  const st = (index.openings || []).find((o) => o.id === id) || { games: 0, deviations: [] };
+  const me = gd.color;
+  app.innerHTML = `
+    <div class="gv">
+      <div class="gv-top">
+        <a href="#/" class="back" aria-label="Home">‹</a>
+        <div class="gv-title"><b>${esc(gd.title)}</b><span class="muted small">${esc(gd.subtitle)}</span></div>
+      </div>
+      <div class="gv-main">
+        <div class="gv-left"><div class="gv-board"><div id="board"></div></div></div>
+        <div class="gv-right">
+          <div class="chips" id="chips">${gd.lines.map((l, i) => `<button class="chip" data-line="${i}">${esc(l.name)}</button>`).join("")}</div>
+          <div class="gv-panel" id="panel"></div>
+          <div class="gv-nav">
+            <button id="first" aria-label="Start of line">⏮</button><button id="prev" aria-label="Back">◀</button><button id="next" aria-label="Forward">▶</button><button id="last" aria-label="End of line">⏭</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  ground = Chessground(document.getElementById("board"), {
+    orientation: me, coordinates: true, animation: { duration: 200 },
+    movable: { free: false, color: undefined, showDests: true }, drawable: { enabled: false, visible: true },
+  });
+  const panel = document.getElementById("panel");
+  const chips = document.getElementById("chips");
+  let li = 0, step = 0, mode = "learn", feedback = "", hint = false, timer = null;
+  const line = () => gd.lines[li].moves;
+  const myTurnAt = (n) => (n % 2 === 0) === (me === "white"); // ply n (0-based) is White's when n even
+  const label = (n) => `${Math.floor(n / 2) + 1}${n % 2 ? "..." : "."}`;
+  const board = (n) => { const c = new Chess(); const ucis = []; for (const [san] of line().slice(0, n)) { const r = c.move(san); ucis.push(r.from + r.to); } return { c, ucis }; };
+  const dests = (c) => { const d = new Map(); for (const mv of c.moves({ verbose: true })) { if (!d.has(mv.from)) d.set(mv.from, []); d.get(mv.from).push(mv.to); } return d; };
+
+  function render() {
+    clearTimeout(timer);
+    const moves = line();
+    const { c, ucis } = board(step);
+    const last = ucis.length ? [ucis.at(-1).slice(0, 2), ucis.at(-1).slice(2, 4)] : undefined;
+    const done = step >= moves.length;
+    let shapes = [];
+    const next = !done ? (() => { const t = new Chess(c.fen()); const r = t.move(moves[step][0]); return [r.from, r.to]; })() : null;
+    const practiceMyTurn = mode === "practice" && !done && myTurnAt(step);
+    if (next && (mode === "learn" || hint)) shapes = [{ orig: next[0], dest: next[1], brush: mode === "learn" ? "blue" : "green" }];
+    ground.set({
+      fen: c.fen(), lastMove: last, turnColor: c.turn() === "w" ? "white" : "black",
+      movable: { color: practiceMyTurn ? me : undefined, dests: practiceMyTurn ? dests(c) : new Map(), free: false,
+        events: { after: (from, to) => onMove(from, to) } },
+      drawable: { autoShapes: shapes },
+    });
+    const tabs = `<div class="tabs"><button data-mode="learn" class="${mode === "learn" ? "on" : ""}">📖 Learn</button><button data-mode="practice" class="${mode === "practice" ? "on" : ""}">🎯 Practice</button></div>`;
+    let body = "";
+    const prevNote = step > 0 ? `<p><b>${label(step - 1)} ${esc(moves[step - 1][0])}</b> <span class="who ${myTurnAt(step - 1) ? "you" : "opponent"}">${myTurnAt(step - 1) ? "You" : "Opp."}</span> ${esc(moves[step - 1][1])}</p>` : "";
+    if (mode === "learn") {
+      if (step === 0) {
+        const devs = (st.deviations || []).map((d) => `<li><a href="#/g/${d.game_id}">${d.count}× ${esc(d.move)}${esc(d.played)}</a> — the plan is <b>${esc(d.move)}${esc(d.plan)}</b></li>`).join("");
+        body = `<p>${esc(gd.intro)}</p>
+          ${st.games ? `<p class="small muted">In your recent games: ${st.games} game${st.games > 1 ? "s" : ""}, ${st.avg_accuracy ?? "–"}% accuracy.</p>` : ""}
+          ${devs ? `<p class="small" style="margin-bottom:2px"><b>Where you left the plan:</b></p><ul class="small devs">${devs}</ul>` : ""}
+          <p class="muted small">Tap ▶ to step through <b>${esc(gd.lines[li].name)}</b>. The blue arrow shows the next move.</p>`;
+      } else {
+        body = prevNote + (done ? `<p class="why">✓ End of this line — now try <b>🎯 Practice</b> to play it yourself, or pick another line above.</p>` : "");
+      }
+    } else {
+      if (done) body = `${prevNote}<p class="why">🎉 You played the whole line! Pick another line above, or ⏮ to go again.</p>`;
+      else if (practiceMyTurn) body = `${prevNote}<p><b>Your move (${label(step)})</b> — play the plan move on the board.</p>${feedback ? `<p class="c-mistake">${feedback}</p>` : ""}
+        ${hint ? `<p class="small muted">Hint shown in green: ${esc(moves[step][0])} — ${esc(moves[step][1])}</p>` : `<button class="wide" data-hint>💡 Show me</button>`}`;
+      else body = `${prevNote}<p class="muted">Your opponent is thinking…</p>`;
+      if (!done && !practiceMyTurn) timer = setTimeout(() => { step++; feedback = ""; hint = false; render(); }, 700);
+    }
+    panel.innerHTML = tabs + body;
+    panel.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => { mode = b.dataset.mode; step = 0; feedback = ""; hint = false; render(); }));
+    panel.querySelector("[data-hint]")?.addEventListener("click", () => { hint = true; render(); });
+    chips.querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", +b.dataset.line === li));
+    document.getElementById("first").disabled = step === 0;
+    document.getElementById("prev").disabled = step === 0;
+    document.getElementById("next").disabled = done || mode === "practice";
+    document.getElementById("last").disabled = done || mode === "practice";
+  }
+  function onMove(from, to) {
+    const { c } = board(step);
+    const want = c.move(line()[step][0]);
+    if (want.from === from && want.to === to) { step++; feedback = ""; hint = false; }
+    else feedback = "Not quite — that's not the plan move. Try again!";
+    render();
+  }
+  const set = (n) => { step = Math.max(0, Math.min(line().length, n)); feedback = ""; hint = false; render(); };
+  document.getElementById("first").onclick = () => set(0);
+  document.getElementById("prev").onclick = () => {
+    if (mode === "practice") { let n = step - 1; while (n > 0 && !myTurnAt(n)) n--; set(n); } else set(step - 1);
+  };
+  document.getElementById("next").onclick = () => set(step + 1);
+  document.getElementById("last").onclick = () => set(line().length);
+  chips.querySelectorAll(".chip").forEach((b) => (b.onclick = () => { li = +b.dataset.line; step = 0; feedback = ""; hint = false; render(); }));
+  keyHandler = (e) => { if (e.key === "ArrowLeft") document.getElementById("prev").click(); if (e.key === "ArrowRight" && mode === "learn") set(step + 1); };
+  document.addEventListener("keydown", keyHandler);
+  render();
 }
 
 function winSvg(moves, mine) {

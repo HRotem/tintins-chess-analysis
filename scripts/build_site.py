@@ -20,7 +20,7 @@ import sys
 from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCHEMA = 2
+SCHEMA = 3
 
 
 def _parse_args() -> argparse.Namespace:
@@ -35,7 +35,7 @@ def _parse_args() -> argparse.Namespace:
 
 def analyse_one(summary, user: str, data_dir: str) -> dict:
     from server.core import game_analysis, history
-    from server.core.plain_coach import compare_lines, explain, narrate_line
+    from server.core.plain_coach import compare_lines, explain, narrate_line, soften_summary
 
     sess = game_analysis.analyze_game(summary.pgn, player=user)
     rec = history.build_game_record(sess, data_dir=data_dir)
@@ -72,19 +72,20 @@ def analyse_one(summary, user: str, data_dir: str) -> dict:
         )
         better_story = narrate_line(m.fen_before, m.best_line_uci, sess.player)
         played_story = narrate_line(m.fen_before, [m.move_uci] + list(m.followup_uci), sess.player)
+        why = compare_lines(m.best_move_san, m.move_san, better_story, played_story, m.win_before, m.win_after)
+        better_story = soften_summary(better_story, played_story)
         key_moments.append(
             {
                 "better_story": better_story,
                 "played_story": played_story,
-                "why_better": compare_lines(m.best_move_san, m.move_san, better_story, played_story,
-                                            m.win_before, m.win_after),
+                "why_better": why,
                 "index": i,
                 "ply": m.ply,
                 "label": f"{m.move_number}{'.' if m.color == 'white' else '...'}{m.move_san}",
                 "cls": str(m.classification),
                 "drop": round(m.win_swing, 1),
                 "best_san": m.best_move_san,
-                "best_line_uci": m.best_line_uci[:8],
+                "best_line_uci": m.best_line_uci[:10],
                 "best_line_san": m.best_line_san[:8],
                 "move_uci": m.move_uci,
                 "fen_before": m.fen_before,
@@ -133,6 +134,82 @@ def _coach_focus(records: list[dict]) -> dict:
         if len(focus) == 3:
             break
     return {"recent_games": len(recent), "stats": agg, "focus": focus}
+
+
+def _opening_stats(records: list[dict]) -> list[dict]:
+    """Match each game to an opening guide (site/openings.json) and find where you left the plan."""
+    import io
+
+    import chess
+    import chess.pgn
+
+    with open(os.path.join(ROOT, "site", "openings.json"), encoding="utf-8") as fh:
+        guides = json.load(fh)["guides"]
+    books = {}
+    for g in guides:
+        mine: dict[str, set[str]] = {}
+        seen: set[str] = set()
+        me = chess.WHITE if g["color"] == "white" else chess.BLACK
+        for line in g["lines"]:
+            b = chess.Board()
+            for san, _note in line["moves"]:
+                seen.add(b.epd())
+                if b.turn == me:
+                    mine.setdefault(b.epd(), set()).add(san)
+                b.push_san(san)
+        books[g["id"]] = (mine, seen)
+    stats = {g["id"]: {"id": g["id"], "games": 0, "results": Counter(), "acc": [], "deviations": Counter(),
+                       "dev_game": {}, "followed": 0} for g in guides}
+    for r in records:
+        game = chess.pgn.read_game(io.StringIO(r.get("pgn") or ""))
+        if game is None:
+            continue
+        sans, b = [], game.board()
+        for mv in list(game.mainline_moves())[:30]:
+            sans.append(b.san(mv))
+            b.push(mv)
+        cands = [g for g in guides if g["color"] == r["my_color"] and sans[: len(g["prefix"])] == g["prefix"]]
+        if not cands:
+            continue
+        g = max(cands, key=lambda x: len(x["prefix"]))
+        mine, seen = books[g["id"]]
+        me = chess.WHITE if g["color"] == "white" else chess.BLACK
+        st = stats[g["id"]]
+        st["games"] += 1
+        st["results"][r.get("player_result") or "draw"] += 1
+        if r.get("accuracy") is not None:
+            st["acc"].append(r["accuracy"])
+        b = chess.Board()
+        deviated = False
+        for i, san in enumerate(sans):
+            key = b.epd()
+            if key not in seen:
+                break  # someone left the guide's lines: nothing to compare
+            if b.turn == me and key in mine and san not in mine[key]:
+                label = f"{b.fullmove_number}{'.' if me == chess.WHITE else '...'}"
+                k = (label, san, sorted(mine[key])[0], i)
+                st["deviations"][k] += 1
+                st["dev_game"][k] = r["id"]
+                deviated = True
+                break
+            b.push_san(san)
+        if not deviated:
+            st["followed"] += 1
+    out = []
+    for g in guides:
+        st = stats[g["id"]]
+        out.append({
+            "id": g["id"],
+            "games": st["games"],
+            "results": {k: st["results"].get(k, 0) for k in ("win", "loss", "draw")},
+            "avg_accuracy": round(sum(st["acc"]) / len(st["acc"]), 1) if st["acc"] else None,
+            "followed": st["followed"],
+            "deviations": [
+                {"move": k[0], "played": k[1], "plan": k[2], "ply": k[3], "count": n, "game_id": st["dev_game"][k]}
+                for k, n in sorted(st["deviations"].items(), key=lambda kv: (-kv[1], kv[0][3]))
+            ][:5],
+        })
+    return out
 
 
 def main() -> int:
@@ -219,6 +296,7 @@ def main() -> int:
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
         "games": listing,
         "coach": _coach_focus(records),
+        "openings": _opening_stats(records),
     }
     with open(os.path.join(out, "data", "index.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, ensure_ascii=False)
