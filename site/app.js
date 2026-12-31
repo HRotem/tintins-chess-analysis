@@ -39,6 +39,39 @@ function sparkline(values, h = 60) {
     <div class="small muted" style="display:flex;justify-content:space-between"><span>${v[0]}</span><span>now ${v[v.length - 1]}</span></div>`;
 }
 
+// The GitHub page where one tap on "Run workflow" re-analyses (the site can't hold a token).
+const RUN_URL = "https://github.com/HRotem/tintins-chess-analysis/actions/workflows/coach-site.yml";
+
+// Ask Chess.com (from the browser) whether there are games newer than the last analysed one.
+async function checkNewGames() {
+  const box = document.getElementById("newgames");
+  if (!box) return;
+  try {
+    const latest = Math.max(0, ...index.games.map((g) => g.end_time || 0));
+    const arch = await getJSON(`https://api.chess.com/pub/player/${encodeURIComponent(index.user.toLowerCase())}/games/archives`);
+    const urls = (arch.archives || []).slice(-2);
+    let n = 0;
+    for (const u of urls) {
+      // A listed month can 404 (Chess.com phantom archives): skip it, keep checking the others.
+      const month = await getJSON(u).catch(() => ({ games: [] }));
+      n += (month.games || []).filter((g) => (g.end_time || 0) > latest && g.rules === "chess").length;
+    }
+    if (!document.body.contains(box)) return;
+    if (n === 0) {
+      box.innerHTML = `<p class="small muted" style="margin:4px 4px 0">✓ Up to date with Chess.com.</p>`;
+      return;
+    }
+    box.innerHTML = `<section class="card" style="border:2px solid var(--accent)">
+      <b>${n} new game${n > 1 ? "s" : ""} not analysed yet.</b>
+      <p class="small muted" style="margin:6px 0 10px">The site updates by itself every 30 minutes. In a hurry? Tap below, then <b>Run workflow</b> — the review appears here in about 3 minutes.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="${RUN_URL}" target="_blank" rel="noopener"><button class="primary">Update now ↗</button></a>
+      <button id="reload">Refresh</button></div></section>`;
+    document.getElementById("reload").onclick = () => { index = null; route(); };
+  } catch (e) {
+    /* Chess.com unreachable: just skip the check. */
+  }
+}
+
 function showHome() {
   const g = index.games;
   const c = index.coach || {};
@@ -52,6 +85,7 @@ function showHome() {
   const focus = (c.focus || []).map((f) => `<li><b>${esc(f.label)}</b> <span class="muted small">(${f.count}× in last ${c.recent_games} games)</span><div class="tip">${esc(f.tip)}</div></li>`).join("");
   const openings = (st.openings || []).slice(0, 5).map((o) => `<li>${esc(o.opening)} <span class="muted small">— ${o.games} game${o.games > 1 ? "s" : ""}, ${o.avg_accuracy ?? "–"}%</span></li>`).join("");
   app.innerHTML = `
+    <div id="newgames"></div>
     <section class="card">
       <h2>Last ${c.recent_games || 0} games</h2>
       <div class="stats">
@@ -74,6 +108,7 @@ function showHome() {
           <div class="dots">${counts(x.counts)}</div></div>
         <div class="acc"><b>${x.accuracy ?? "–"}</b><div class="small muted">accuracy</div></div></a>`;
     }).join("")}`;
+  checkNewGames();
 }
 
 function winSvg(moves, mine) {
