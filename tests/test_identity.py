@@ -113,3 +113,10 @@ def test_my_profile_is_independent_of_the_open_game(monkeypatch):
     puzzles.weakness_themes({})
     claude_bridge._profile_facts()
     assert calls == ["mine", "mine"]
+
+
+def test_explicit_handle_picks_its_side_without_a_configured_username():
+    headers = {"White": "someone", "Black": "Rotemtoem"}
+    assert resolve_player(headers, "Rotemtoem") == "black"
+    assert resolve_player(headers, "rotemtoem") == "black"
+    assert resolve_player(headers, "someone") == "white"

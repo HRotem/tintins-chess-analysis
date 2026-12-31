@@ -1,0 +1,59 @@
+name: Coach site
+
+# Rebuilds the static coach website (latest Chess.com games + plain-English reviews) and deploys
+# it to GitHub Pages. Runs every 30 minutes, and on demand from the Actions tab ("Run workflow").
+# Only games not already in the cache are analysed, so a run with no new games is quick.
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      max_games:
+        description: "How many recent games to fetch"
+        default: "20"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: coach-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      CHESS_USER: Rotemtoem
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+
+      # Analysed games persist between runs (rolling cache: restore the newest, save a new one).
+      - name: Restore analysis cache
+        uses: actions/cache@v4
+        with:
+          path: .site-cache
+          key: site-cache-${{ github.run_id }}
+          restore-keys: site-cache-
+
+      - name: Build the site
+        run: uv run python scripts/build_site.py --user "$CHESS_USER" --max "${{ inputs.max_games || '20' }}" --out _site --cache .site-cache
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
