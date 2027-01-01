@@ -330,6 +330,7 @@ def main() -> int:
                 if json.load(fh).get("site_schema") == SCHEMA:
                     continue
         todo.append((s, args.user, os.environ["CHESS_DATA_DIR"]))
+    print(f"To analyse: {len(todo)}", flush=True)
     new = 0
     try:
         with ThreadPoolExecutor(workers) as pool:

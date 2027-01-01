@@ -56,10 +56,53 @@ async function route() {
 // The GitHub page where one tap on "Run workflow" re-analyses (the site can't hold a token).
 const RUN_URL = "https://github.com/HRotem/tintins-chess-analysis/actions/workflows/coach-site.yml";
 
+// On your own computer (scripts/run_coach.py) the page can fetch and analyse games itself.
+const isLocal = !location.hostname.endsWith("github.io") && getJSON("api/status").then((s) => s.local === true).catch(() => false);
+const reloadData = () => { S.index = null; clearCache(); route(); };
+
+/** The local version's update card: one button, live progress, then the new games appear. */
+function localUpdate(box, note = "") {
+  const shown = () => document.body.contains(box);
+  const idle = (text) => {
+    box.innerHTML = `<section class="card update"><span class="small" role="status">${text}</span><button class="primary">Get new games</button></section>`;
+    box.querySelector("button").onclick = async () => {
+      busy({});
+      try {
+        const r = await fetch("api/update", { method: "POST", headers: { "X-Coach": "1" } });
+        if (!r.ok) throw new Error(r.status);
+        poll();
+      } catch { lost(); }
+    };
+  };
+  const lost = () => shown() && idle("Chess Coach isn't running on your computer. Start it again, then try once more.");
+  const busy = (s) => {
+    const text = s.total ? `Analysing game ${Math.min(s.done + 1, s.total)} of ${s.total}…` : "Checking Chess.com for new games…";
+    box.innerHTML = `<section class="card update"><span class="small" role="status">${text}</span><button disabled>Working…</button></section>`;
+  };
+  const poll = async (watched = true) => {
+    let s;
+    try { s = await getJSON("api/status"); } catch { return lost(); }
+    if (!shown()) return;
+    if (s.running) { busy(s); return setTimeout(poll, 800); }
+    if (s.error) return idle(`Couldn't update: ${esc(s.error)}`);
+    if (!watched) return idle(note || "Just finished a game?");
+    updateNote = s.added ? `✓ Added ${plural(s.added, "new game")}.` : "✓ No new games. You're up to date.";
+    reloadData();
+  };
+  poll(false);
+}
+let updateNote = "";
+
 // Ask Chess.com (from the browser) whether there are games newer than the last analysed one.
 async function checkNewGames() {
   const box = document.getElementById("newgames");
   if (!box) return;
+  if (await isLocal) {
+    const note = updateNote;
+    updateNote = "";
+    if (document.body.contains(box)) localUpdate(box, note);
+    return;
+  }
   try {
     const latest = Math.max(0, ...S.index.games.map((g) => g.end_time || 0));
     const arch = await getJSON(`https://api.chess.com/pub/player/${encodeURIComponent(S.index.user.toLowerCase())}/games/archives`);
@@ -80,7 +123,7 @@ async function checkNewGames() {
       <p class="small muted" style="margin:6px 0 10px">The site updates by itself every 30 minutes. In a hurry? Tap below, then <b>Run workflow</b> — the review appears here in about 3 minutes.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="${RUN_URL}" target="_blank" rel="noopener"><button class="primary">Update now ↗</button></a>
       <button id="reload">Refresh</button></div></section>`;
-    document.getElementById("reload").onclick = () => { S.index = null; clearCache(); route(); };
+    document.getElementById("reload").onclick = reloadData;
   } catch (e) {
     /* Chess.com unreachable: just skip the check. */
   }
@@ -468,6 +511,6 @@ document.addEventListener("keydown", (e) => S.keyHandler?.(e));
 // Coming back to an open tab after a game: fetch the latest reviews (only on list pages, never mid-exercise).
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || Date.now() - loadedAt < 5 * 60000 || document.body.classList.contains("gamemode")) return;
-  S.index = null; clearCache(); route();
+  reloadData();
 });
 route();

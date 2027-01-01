@@ -72,3 +72,4 @@ puzzle_mode_plan.md
 # Static coach site (scripts/build_site.py)
 _site/
 .site-cache/
+.site-local/

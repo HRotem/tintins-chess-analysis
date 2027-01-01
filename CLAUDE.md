@@ -9,6 +9,8 @@ one Python process sharing one engine pool and one review session.
 - Self-check: `uv run python -m server.doctor`
 - Run tests: `uv run --extra dev pytest`
 - Web board for a PGN: `uv run python scripts/run_web.py <file.pgn> white|black`
+- Coach website locally, with a "Get new games" button: `uv run python scripts/run_coach.py`
+  (`--lan` for phone access; `Chess Coach.bat` on Windows)
 - MCP server (normally launched by Claude Code): `uv run python -m server.mcp_server`
   — also serves the board at http://127.0.0.1:8765
 
